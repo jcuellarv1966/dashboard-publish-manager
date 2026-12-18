@@ -14,14 +14,14 @@ export default function PrivacyWarningBanner() {
   }
 
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+    <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 mb-5 shadow-sm">
       <div className="flex items-start gap-3">
         <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
         <div>
-          <h3 className="text-sm font-semibold text-amber-800">
+          <h3 className="text-sm font-semibold text-amber-900">
             Publicaciones privadas (pre-auditoría)
           </h3>
-          <p className="text-xs text-amber-700 mt-1">
+          <p className="text-xs text-amber-800/90 mt-1">
             Hasta que la app pase la auditoría de TikTok, todas las publicaciones
             serán de <strong>visualización privada</strong> (solo visibles para el
             propietario de la cuenta). Esto es un requisito de la Content Posting API.

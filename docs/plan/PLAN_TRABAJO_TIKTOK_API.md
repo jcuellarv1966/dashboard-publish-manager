@@ -118,37 +118,40 @@ Un **slot = una publicación real en TikTok**. Mismo video en 3 slots = 3 public
 
 ```
 src/
-  App.tsx, main.tsx, index.css
+  App.tsx, main.tsx, index.css, store.tsx
   components/
     Header.tsx
     TikTokAuth.tsx          # OAuth login, token estado
     CreatorInfoPanel.tsx    # Query Creator Info resultados
-    VideoUploader.tsx       # drag & drop, validación MP4/H.264
-    VideoList.tsx
-    calendar/
-      CalendarToolbar.tsx   # Semana / Mes / Hoy
-      WeekView.tsx
-      MonthView.tsx
-      DayView.tsx           # agenda del día
-      TimeSlotPicker.tsx
+    PrivacyWarningBanner.tsx # Advertencia pre-auditoría
+    UploadView.tsx          # SPRINT 2 · INSUMOS: arrastre desde equipo, cola y biblioteca
+    VideoDraggable.tsx      # Tarjeta arrastrable y seleccionable
+    CsvImportCard.tsx       # CSV como insumo (importación de fechas)
+    CalendarView.tsx        # SPRINT 3 · CALENDARIO: Mes con popover de horas + Semana/Hoy
+    CalendarDropZone.tsx    # Zona de soltar por slot día-hora
+    WeekView.tsx            # Grilla semanal 7×15
+    DayView.tsx             # Agenda del día (Hoy)
+    TimeSlotPicker.tsx
+    ScheduledListView.tsx   # Lista filtrable de programadas
     SlotAssignment.tsx      # video + caption + privacidad + duet/comment/stitch
-    ScheduleReview.tsx      # resumen + botón publicar
+    ScheduleReview.tsx      # resumen + botón publicar + polling
     PublishProgress.tsx     # estado por publish_id
-  store/
-    scheduleStore.ts        # Zustand: user, videos, scheduledPosts
-    authStore.ts            # access token, open_id
+  hooks/
+    useCalendarSelection.ts
   lib/
-    api.ts                  # cliente /api/*
-    dates.ts                # date-fns
-    tiktok.ts               # mapeo a endpoints de TikTok API
-    types.ts
+    authStore.ts            # Zustand: estado de conexión con TikTok
+    dateUtils.ts            # date-fns (Semana, Mes, Hoy, getHourKey)
+    indexedDB.ts            # Persistencia local de videos y archivos pendientes
 server/
   main.py                   # FastAPI: endpoints /api/*
   tiktok_api.py             # lógica TikTok Content Posting API
   oauth.py                  # Login Kit: authorize, callback, token refresh
-  storage.py                # videos locales + registro de posts
+  schemas.py                # Validación Pydantic
+  exceptions.py             # Manejadores globales de excepción
+  storage.py                # Persistencia opcional en JSON
+  video_api.py              # Gestión y validación MP4/H.264
 scripts/
-  register_app.py           # guía para registrar app en TikTok Developer Portal
+  generar_pdfs_final.py     # Generador de PDFs para docs/plan y docs/sprints
 ```
 
 Dependencias frontend: `react`, `react-dom`, `vite`, `typescript`, `tailwindcss`, `date-fns`, `lucide-react`, `zustand`.  
@@ -205,24 +208,29 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 ## 8. Interfaz (SPA)
 
 ### Header
-- Logo "Tec Data" + nombre de la app.
-- Estado de autenticación TikTok: "Conectado a @usuario" o "Conectar a TikTok".
+- Logo "TT / TikTok Publisher" + menú de navegación (`Calendario`, `Hoy`, `Asignar`, `Revisar`, `Videos`, `Programadas`) con estilo en azul marino `#1E3A8A`.
+- Estado de autenticación TikTok: "Conectado · <open_id>" o "Conectar a TikTok".
 - Badge de scope `video.publish`: OK o faltante.
-- Menú: Calendario, Videos, Programados.
 
-### Contenido (debajo del Header)
+### Contenido (debajo del Header, diseño en dos columnas sobre fondo `#F4F6FA`)
 
-1. **Autenticación TikTok** — botón "Conectar con TikTok"; redirige a Login Kit; vuelve con access token.
+1. **Autenticación TikTok** — botón "Conectar a TikTok"; redirige a Login Kit; vuelve con access token.
 2. **Información del creador** — tras conectar, llama Query Creator Info y muestra: cuenta de destino, opciones de privacidad, duet/comment/stitch disponibles, duración máxima de video.
-3. **Subir videos** — zona de arrastre o selector múltiple; valida MP4/H.264; lista con nombre, tamaño, miniatura.
-4. **Calendario** — toggle Semana / Mes / Hoy; selección de días y horas. Vista Mes muestra todas las fechas del mes con navegación anterior/siguiente e indicador de publicaciones por día.
+3. **Columna izquierda (`SPRINT 2 · INSUMOS` + `QuickDock` + `CSV como insumo`)**:
+   - **1. Subir videos** (`UploadView.tsx`): zona de arrastre directo desde equipo y selector múltiple con botón carpeta, cola `Lista para subir`, sección `VIDEOS DISPONIBLES` con tarjetas [`VideoDraggable`](src/components/VideoDraggable.tsx) seleccionables y arrastrables.
+   - **Persistencia local**: videos y cola pendiente en `IndexedDB` (`src/lib/indexedDB.ts`, `DB_VERSION = 2`), junto con `selectedVideoId` y `scheduledPosts` en `localStorage` (`src/store.tsx`) para sobrevivir recargas de página.
+   - **Barra rápida (`QuickDock`)**: acceso directo por iconos a Calendario, Hoy, Asignar, Revisar, Videos y Programadas.
+   - **CSV como insumo** (`CsvImportCard.tsx`): importación de archivos `.csv` para recuperar fechas de publicación.
+4. **Columna derecha (`SPRINT 3 · CALENDARIO` — `2. Selección de fechas y horas`)**:
+   - Indicador de estado de conexión con TikTok, botones de actualización y salto a hoy, y selector de 3 iconos (**Semana**, **Mes**, **Hoy**).
+   - Vista Mes en tarjetas redondeadas (`LUN`–`DOM`, `01`–`31`), resaltado del día actual, contador de publicaciones y **popover flotante de horas (`08:00`–`22:00`)** al pasar el cursor, hacer clic o arrastrar un video sobre un día.
 5. **Asignación y revisión** — tabla `Día | Hora | Video | Caption | Privacidad | Duet | Comment | Stitch | Estado` con:
    - select de nivel de privacidad (de `privacy_level_options`),
    - checkboxes duet/comment/stitch (respetando `disabled` del creador),
    - campo de timestamp de portada (cover thumbnail),
-   - resumen y botón "Programar en TikTok".
+   - resumen y botón "Enviar a TikTok".
 6. **Progreso de publicación** — barra por publish_id: `pending → uploading → processing → published (private)`.
-7. **Lista de programados** — tabla con publish_id, status de TikTok, enlace al perfil (privado hasta auditoría).
+7. **Lista de programados** — listado filtrable (Todas / Pendientes / Publicadas) con estado y acciones.
 8. **Advertencia de restricción privada** — banner visible cuando el usuario está autenticado, recordando que las publicaciones son privadas hasta aprobar la auditoría de TikTok.
 
 ---
@@ -280,14 +288,14 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 3. `server/tiktok_api.py`, `server/oauth.py`, `server/video_api.py`, `server/schemas.py`, `server/exceptions.py`, `server/storage.py` — capa completa de backend.
 4. Flujo OAuth completo: autorización → callback → token → refresh.
 5. Panel de Query Creator Info con opciones de privacidad e interacción.
-6. Subida de videos MP4/H.264 con validación y miniaturas.
-7. Calendario Semana/Mes/Hoy con selección de días y horas.
+6. Subida de videos MP4/H.264 con arrastre desde equipo, tarjetas arrastrables, importación CSV y persistencia local en IndexedDB + `localStorage`.
+7. Calendario Semana/Mes/Hoy rediseñado en tarjetas con despliegue flotante de horas (`08:00`–`22:00`) al pasar el cursor, hacer clic o arrastrar un video sobre un día.
 8. Tabla de asignación con privacidad, duet, comment, stitch, cover timestamp.
 9. Flujo end-to-end: `video/init` → subida de chunks → `status/fetch` → `PUBLISH_COMPLETE`.
 10. Manejo de restricción de visualización privada (pre-auditoría) con banner visible en UI.
 11. `README.md` con arranque, registro de app en TikTok, OAuth, endpoints.
 12. Checklist de release (`docs/release/CHECKLIST_RELEASE.md`) y guía de renovación de token (`docs/release/GUIA_RENOVACION_TOKEN.md`).
-13. Pruebas unitarias (Vitest + pytest) y de integración (requests-mock) pasando.
+13. Pruebas unitarias (Vitest: 27 pruebas en 8 archivos; pytest: 35 pruebas) y de integración (requests-mock) pasando.
 14. Pruebas de resiliencia, consistencia y stress con 0 errores.
 
 ---

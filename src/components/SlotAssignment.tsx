@@ -75,10 +75,10 @@ export default function SlotAssignment({ onPublish }: SlotAssignmentProps) {
 
   if (postsWithVideos.length === 0) {
     return (
-      <div className="text-center py-12">
-        <Video className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-        <h3 className="text-sm font-medium text-gray-600">No hay publicaciones programadas</h3>
-        <p className="text-xs text-gray-500 mt-2">
+      <div className="dashboard-card text-center py-12 px-6">
+        <Video className="w-12 h-12 mx-auto text-slate-400 mb-4" />
+        <h3 className="text-sm font-semibold text-slate-700">No hay publicaciones programadas</h3>
+        <p className="text-xs text-slate-500 mt-2">
           Programa una publicación desde el calendario para asignarle un video.
         </p>
       </div>
@@ -86,24 +86,28 @@ export default function SlotAssignment({ onPublish }: SlotAssignmentProps) {
   }
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="dashboard-card space-y-6 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-            <Video className="w-5 h-5 text-blue-600" />
+          <span className="text-[11px] font-bold tracking-wider uppercase text-indigo-700">
+            CONFIGURACIÓN DE ENVÍO
+          </span>
+          <h2 className="text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
+            <Video className="w-5 h-5 text-[#1E3A8A]" />
             Asignar videos a publicaciones
           </h2>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Configura cada publicación antes de enviarla a TikTok.
           </p>
         </div>
         <button
+          type="button"
           onClick={handlePublish}
           disabled={!allFilled}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition ${
+          className={`inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold transition ${
             allFilled
-              ? 'bg-blue-600 text-white hover:bg-blue-700'
-              : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              ? 'bg-[#1E3A8A] text-white hover:bg-[#172E6E] shadow-sm'
+              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
           }`}
         >
           <Link className="w-4 h-4 mr-2" />
@@ -111,7 +115,7 @@ export default function SlotAssignment({ onPublish }: SlotAssignmentProps) {
         </button>
       </div>
 
-      <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/90 bg-white">
         {postsWithVideos.map((post) => {
           const draft = drafts[post.id] || {}
           return (

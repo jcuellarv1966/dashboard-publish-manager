@@ -86,10 +86,10 @@ export default function ScheduleReview({ initialResults }: ScheduleReviewProps) 
 
   if (results.length === 0 && scheduledPosts.length === 0) {
     return (
-      <div className="text-center py-12">
-        <List className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-        <h3 className="text-sm font-medium text-gray-600">No hay publicaciones</h3>
-        <p className="text-xs text-gray-500 mt-2">
+      <div className="dashboard-card text-center py-12 px-6">
+        <List className="w-12 h-12 mx-auto text-slate-400 mb-4" />
+        <h3 className="text-sm font-semibold text-slate-700">No hay publicaciones</h3>
+        <p className="text-xs text-slate-500 mt-2">
           Programa publicaciones desde el calendario para verlas aquí.
         </p>
       </div>
@@ -97,22 +97,26 @@ export default function ScheduleReview({ initialResults }: ScheduleReviewProps) 
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="dashboard-card space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-blue-600" />
+          <span className="text-[11px] font-bold tracking-wider uppercase text-indigo-700">
+            MONITOREO DE ESTADO
+          </span>
+          <h2 className="text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-[#1E3A8A]" />
             Revisión y estado de publicaciones
           </h2>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Monitorea el progreso de cada publicación en TikTok.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={startPolling}
             disabled={polling}
-            className="px-3 py-1.5 rounded text-xs border transition"
+            className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition"
           >
             {polling ? (
               <>

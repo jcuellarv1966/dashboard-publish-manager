@@ -1,172 +1,202 @@
-import { useState } from 'react'
-import { Upload, Plus, Trash2, Play, Check } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { UploadCloud, Folder, Trash2, Play, Check } from 'lucide-react'
 import { useScheduler } from '../store'
+import VideoDraggable from './VideoDraggable'
 
 export default function UploadView({ compact = false }: { compact?: boolean }) {
   const {
     videos,
-    addVideo,
+    pendingFiles,
+    addPendingFiles,
+    removePendingFile,
+    uploadPendingFiles,
     removeVideo,
     selectedVideoId,
     setSelectedVideoId,
   } = useScheduler()
-  const [files, setFiles] = useState<File[]>([])
+  const [isUploading, setIsUploading] = useState(false)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || [])
-    setFiles((prev) => [...prev, ...selected])
+    e.target.value = ''
+    if (selected.length > 0) {
+      await addPendingFiles(selected)
+    }
+  }
+
+  const handleDropFiles = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingFile(false)
+    const dropped = Array.from(e.dataTransfer.files || []).filter(
+      (file) => file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|avi)$/i.test(file.name)
+    )
+    if (dropped.length > 0) {
+      await addPendingFiles(dropped)
+    }
   }
 
   const handleSubmit = async () => {
-    await Promise.all(files.map((f) => addVideo(f)))
-    setFiles([])
+    if (isUploading || pendingFiles.length === 0) return
+    setIsUploading(true)
+    try {
+      await uploadPendingFiles()
+    } finally {
+      setIsUploading(false)
+    }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Upload className="w-5 h-5 text-gray-600" />
-          <h1 className="text-lg font-semibold text-gray-800">
-            {compact ? '1. Videos a publicar' : 'Subir videos'}
-          </h1>
-        </div>
-        {compact && (
-          <span className="text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-1 rounded">
-            {videos.length} disponibles
+    <div className="dashboard-card p-6 space-y-5">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-700">
+            SPRINT 2 · INSUMOS
           </span>
-        )}
+          {videos.length > 0 && (
+            <span className="text-[11px] font-semibold text-[#1E3A8A] bg-[#EEF2FF] px-2.5 py-0.5 rounded-full border border-indigo-200/70">
+              {videos.length} {videos.length === 1 ? 'video' : 'videos'}
+            </span>
+          )}
+        </div>
+        <h1 className="text-xl font-bold text-slate-900 mt-1">
+          1. Subir videos
+        </h1>
+        <p className="text-xs text-slate-500 mt-1">
+          Selecciona uno o varios videos de tu equipo para asignar al calendario.
+        </p>
       </div>
 
-      {compact && (
-        <p className="text-xs text-gray-500">
-          Selecciona un video; luego elige una hora en el calendario.
-        </p>
-      )}
-
-      <div className="border-2 border-dashed border-gray-300 rounded-lg p-5 text-center hover:border-blue-400 hover:bg-blue-50 transition">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault()
+          setIsDraggingFile(true)
+        }}
+        onDragEnter={(e) => {
+          e.preventDefault()
+          setIsDraggingFile(true)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+            setIsDraggingFile(false)
+          }
+        }}
+        onDrop={handleDropFiles}
+        onClick={() => fileInputRef.current?.click()}
+        className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition ${
+          isDraggingFile
+            ? 'border-[#1E3A8A] bg-[#EEF2FF]/70'
+            : 'border-slate-300 bg-slate-50/40 hover:border-indigo-400 hover:bg-indigo-50/30'
+        }`}
+      >
         <input
+          ref={fileInputRef}
           type="file"
           multiple
           accept="video/*"
           className="hidden"
           onChange={handleInputChange}
         />
-        <button
-          onClick={() => document.querySelector('input[type=file]')?.click()}
-          className="flex flex-col items-center gap-1.5 text-gray-600"
-        >
-          <Plus className="w-7 h-7" />
-          <p className="text-sm font-medium">Seleccionar videos desde tu equipo</p>
-          <p className="text-xs text-gray-400">MP4, MOV · varios archivos</p>
-        </button>
+        <div className="flex flex-col items-center">
+          <UploadCloud className="w-7 h-7 text-[#1E3A8A]" />
+          <p className="text-sm font-semibold text-slate-800 mt-2.5 leading-snug">
+            Arrastra tus videos aquí o selecciónalos desde tu equipo
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Puedes elegir varios archivos a la vez · Máx. 100 MB por video
+          </p>
+          <button
+            type="button"
+            aria-label="Seleccionar videos desde tu equipo"
+            onClick={(e) => {
+              e.stopPropagation()
+              fileInputRef.current?.click()
+            }}
+            className="mt-4 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#1E3A8A] text-white hover:bg-[#172E6E] shadow-sm transition"
+          >
+            <Folder className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
-      {files.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-xs font-semibold text-gray-700 uppercase tracking-wider">
-            Lista para subir ({files.length})
+      {pendingFiles.length > 0 && (
+        <div className="space-y-2.5 pt-1">
+          <h2 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+            Lista para subir ({pendingFiles.length})
           </h2>
-          <ul className="divide-y divide-gray-100">
-            {files.map((file, i) => (
-              <li key={i} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+          <ul className="space-y-1.5">
+            {pendingFiles.map(({ id, file }) => (
+              <li
+                key={id}
+                className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200/70 rounded-xl"
+              >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Play className="w-4 h-4 text-gray-500 shrink-0" />
-                  <span className="text-sm text-gray-700 truncate">
+                  <Play className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                  <span className="text-xs font-medium text-slate-700 truncate">
                     {file.name}
                   </span>
-                  <span className="text-xs text-gray-500 shrink-0">
+                  <span className="text-[11px] text-slate-400 shrink-0">
                     {(file.size / 1024 / 1024).toFixed(2)} MB
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => removePendingFile(id)}
+                  title="Quitar de la lista"
+                  className="text-slate-400 hover:text-red-600 shrink-0 transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </li>
             ))}
           </ul>
           <button
+            type="button"
             onClick={handleSubmit}
-            className="w-full py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 transition"
+            disabled={isUploading}
+            className="w-full py-2.5 bg-[#1E3A8A] text-white text-sm font-semibold rounded-xl hover:bg-[#172E6E] disabled:opacity-50 transition shadow-sm"
           >
-            Subir videos
+            {isUploading ? 'Subiendo...' : 'Subir videos'}
           </button>
         </div>
       )}
 
-      {videos.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-xs font-semibold text-gray-700 uppercase tracking-wider">
-              Biblioteca de videos
-            </h2>
-            {selectedVideoId && (
-              <span className="flex items-center gap-1 text-[11px] text-green-700">
-                <Check className="w-3 h-3" /> Video seleccionado
-              </span>
-            )}
-          </div>
-          <div className={compact ? 'space-y-2' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
+      <div className="pt-1">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+            VIDEOS DISPONIBLES
+          </h2>
+          {selectedVideoId && (
+            <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+              <Check className="w-3 h-3" /> Video seleccionado
+            </span>
+          )}
+        </div>
+
+        {videos.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Todavía no hay videos cargados.
+          </p>
+        ) : (
+          <div className={compact ? 'space-y-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
             {videos.map((video) => {
               const selected = selectedVideoId === video.id
               return (
-                <div
+                <VideoDraggable
                   key={video.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={selected}
-                  onClick={() => setSelectedVideoId(video.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      setSelectedVideoId(video.id)
-                    }
-                  }}
-                  className={`cursor-pointer rounded-lg border p-2 bg-white transition ${
-                    selected
-                      ? 'border-blue-600 ring-2 ring-blue-200 bg-blue-50/40'
-                      : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/30'
-                  }`}
-                >
-                  <div className="relative">
-                    <video
-                      src={video.url}
-                      className={`w-full object-cover rounded bg-gray-100 ${
-                        compact ? 'h-24' : 'h-32'
-                      }`}
-                      muted
-                      playsInline
-                      preload="metadata"
-                    />
-                    {selected && (
-                      <span className="absolute top-1 right-1 flex items-center gap-1 bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded">
-                        <Check className="w-3 h-3" /> Seleccionado
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-2 flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-gray-800 truncate">
-                        {video.name}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {(video.size / 1024 / 1024).toFixed(2)} MB
-                      </p>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        removeVideo(video.id)
-                      }}
-                      title="Eliminar video"
-                      className="text-gray-400 hover:text-red-600 shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                  video={video}
+                  selected={selected}
+                  onSelect={setSelectedVideoId}
+                  onRemove={removeVideo}
+                  className={compact ? 'h-auto' : 'h-full'}
+                />
               )
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

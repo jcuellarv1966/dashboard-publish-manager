@@ -61,9 +61,9 @@ export default function CreatorInfoPanel() {
 
   if (loading) {
     return (
-      <div className="space-y-4 p-4 border border-blue-200 rounded-lg bg-blue-50">
-        <div className="flex items-center gap-2 text-blue-700 text-xs font-medium">
-          <ShieldCheck className="w-4 h-4" animate-spin />
+      <div className="space-y-4 p-4 border border-indigo-200/80 rounded-2xl bg-[#EEF2FF] mb-5">
+        <div className="flex items-center gap-2 text-[#1E3A8A] text-xs font-medium">
+          <ShieldCheck className="w-4 h-4 animate-spin" />
           Conectando con TikTok...
         </div>
       </div>
@@ -72,7 +72,7 @@ export default function CreatorInfoPanel() {
 
   if (error) {
     return (
-      <div className="space-y-3 p-4 border border-red-200 rounded-lg bg-red-50">
+      <div className="space-y-3 p-4 border border-red-200 rounded-2xl bg-red-50 mb-5">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-red-600" />
           <h2 className="text-sm font-semibold text-red-800">
@@ -82,7 +82,7 @@ export default function CreatorInfoPanel() {
         <p className="text-xs text-red-700">{error}</p>
         <button
           onClick={retry}
-          className="text-xs bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 transition"
+          className="text-xs bg-red-100 text-red-700 px-3 py-1 rounded-lg hover:bg-red-200 transition"
         >
           <X className="w-3 h-3 inline mr-1" />
           Reintentar
@@ -105,7 +105,7 @@ export default function CreatorInfoPanel() {
   }
 
   return (
-    <div className="space-y-4 p-4 border border-gray-200 rounded-lg bg-white shadow-sm">
+    <div className="space-y-4 p-5 border border-slate-200/80 rounded-2xl bg-white shadow-sm mb-5">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden">
           {creatorInfo.avatar_url ? (

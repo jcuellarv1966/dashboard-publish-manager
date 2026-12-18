@@ -100,10 +100,11 @@
 | T-2.3 | `CreatorInfoPanel.tsx`: mostrar opciones de privacidad, duet, comment, stitch, duración máxima | 1.5 |
 | T-2.4 | Endpoints `GET /api/videos`, `POST /api/videos`, `DELETE /api/videos/{id}` | 1.5 |
 | T-2.5 | Validación MP4/H.264 en backend (cabecera `ftyp`, códec) | 1 |
-| T-2.6 | `VideoUploader.tsx`: drag & drop, selector múltiple, validación previa | 2 |
-| T-2.7 | `VideoList.tsx`: nombre, tamaño, miniatura, botón quitar | 1.5 |
-| T-2.8 | Pruebas unitarias de creator info y videos | 1 |
-| **Total Sprint 2** | | **10.5 horas** |
+| T-2.6 | `UploadView.tsx` + `VideoDraggable.tsx`: zona de arrastre desde equipo, selector múltiple, tarjetas arrastrables y diseño `SPRINT 2 · INSUMOS` | 2 |
+| T-2.7 | `indexedDB.ts` + `store.tsx`: persistencia de `videos` y `pendingFiles` en IndexedDB (`DB_VERSION = 2`) y selección en `localStorage` | 1.5 |
+| T-2.8 | `CsvImportCard.tsx`: tarjeta `CSV como insumo` para importar fechas desde archivos `.csv` | 1 |
+| T-2.9 | Pruebas unitarias de creator info, IndexedDB y persistencia del store (`indexedDB.test.ts`, `store.test.tsx`) | 1.5 |
+| **Total Sprint 2** | | **13 horas** |
 
 #### KPIs
 
@@ -120,8 +121,10 @@
 | UT-2.1 | `creator_info/query` | Mock de respuesta TikTok | Panel muestra privacy_level_options, duet_disabled, etc. |
 | UT-2.2 | Validación MP4 | Archivo .mp4 válido vs .txt | Solo .mp4 pasa la validación |
 | UT-2.3 | `addVideo` en store | Agregar video simulado | Aparece en `videos` con id, name, size, type, previewUrl |
+| UT-2.4 | `indexedDB` (`saveVideo` / `getAllVideos`) | Conversión `Blob`→`ArrayBuffer` previa a transacción | Persiste sin `TransactionInactiveError` y restaura tras recarga |
+| UT-2.5 | `SchedulerProvider` + `UploadView` | Recarga con videos, cola pendiente y selección | Restaura `videos`, `pendingFiles`, `selectedVideoId` y `scheduledPosts` |
 
-**Definición de Hecho (DoD) Sprint 2:** Panel de Creator Info con datos reales de TikTok; biblioteca de videos con validación MP4/H.264; pruebas pasando.
+**Definición de Hecho (DoD) Sprint 2:** Panel de Creator Info con datos reales de TikTok; biblioteca de videos con persistencia en IndexedDB, tarjetas arrastrables, importación CSV y pruebas pasando.
 
 ---
 
@@ -143,16 +146,16 @@
 | Tarea | Descripción | Horas estimadas |
 |-------|-------------|-----------------|
 | T-3.1 | Utilidades de fecha en `lib/dates.ts` (getWeekDays, formatHour, getHourKey, isSameDayDate, **getMonthDays, isCurrentMonthDay, formatMonthYear**) | 1.5 |
-| T-3.2 | `WeekView.tsx`: grilla días × horas, celdas clickeables | 2 |
-| T-3.3 | `MonthView.tsx`: grilla mensual completa (todos los días del mes), navegación anterior/siguiente, indicador de publicaciones por día | 1.5 |
-| T-3.4 | `DayView.tsx`: vista Hoy como agenda del día | 1.5 |
-| T-3.5 | `TimeSlotPicker.tsx`: chips predefinidos + hora personalizada | 1 |
+| T-3.2 | `WeekView.tsx`: grilla días × horas, celdas clickeables y `CalendarDropZone` por slot | 2 |
+| T-3.3 | `CalendarView.tsx` (`MonthView`): diseño `SPRINT 3 · CALENDARIO`, tarjetas por día (`01`–`31`), popover flotante de horas (`08:00`–`22:00`) al pasar cursor/arrastrar y toggle Semana/Mes/Hoy | 2.5 |
+| T-3.4 | `DayView.tsx`: vista Hoy como agenda del día con soporte clic y drag & drop | 1.5 |
+| T-3.5 | `TimeSlotPicker.tsx` y `CalendarDropZone.tsx`: chips predefinidos, hora personalizada y zonas de soltar | 1 |
 | T-3.6 | Hook `useCalendarSelection.ts` | 1 |
-| T-3.7 | Pruebas unitarias de dateUtils | 1 |
-| **Total Sprint 3** | | **9.5 horas** |
+| T-3.7 | Pruebas unitarias de `dateUtils` y `CalendarView` (`CalendarView.test.tsx`) | 1.5 |
+| **Total Sprint 3** | | **11 horas** |
 
-#### Fix: Vista Mes muestra todas las fechas del mes completo
-La vista Mes ahora renderiza todos los días del mes actual (incluyendo días del mes anterior/siguiente para completar la cuadrícula de 7 columnas), con navegación entre meses (⬅️ / ➡️), encabezado con nombre del mes y año, y un indicador azul con contador en días que tienen publicaciones programadas. Los días fuera del mes actual se muestran desvanecidos.
+#### Mejora: Vista Mes rediseñada con despliegue de horas por día (hover, clic y drag & drop)
+La vista Mes renderiza todos los días del mes actual en tarjetas individuales (`LUN`–`DOM`, `01`–`31`) con navegación entre meses, salto rápido a hoy, estado de conexión con TikTok y contador de publicaciones por día. Al pasar el cursor, hacer clic o arrastrar un video sobre un día se despliega un popover flotante con las horas (`08:00`–`22:00`) para programar el video en una hora específica usando formato local (`yyyy-MM-dd'T'HH:00`).
 
 
 #### KPIs
@@ -170,6 +173,8 @@ La vista Mes ahora renderiza todos los días del mes actual (incluyendo días de
 | UT-3.1 | `getWeekDays` | Fecha de inicio | 7 fechas (Lunes-Domingo) |
 | UT-3.2 | `getHourKey` | ISO string | Clave `YYYY-MM-DDTHH:00` |
 | UT-3.3 | `postsBySlot` | Slots repetidos | Objeto con claves de slot y arrays de ids |
+| UT-3.4 | `CalendarView` popover de horas | Hover sobre un día y clic en `14:00` | Despliega horas y programa el video en esa hora |
+| UT-3.5 | `CalendarView` cambio de vista | Toggle Semana / Mes / Hoy | Alterna entre `WeekView`, `MonthView` y `DayView` |
 
 **Definición de Hecho (DoD) Sprint 3:** Calendario semana/mes/Hoy renderizados, celdas clickeables, pruebas de dateUtils pasando.
 
@@ -246,7 +251,7 @@ La vista Mes ahora renderiza todos los días del mes actual (incluyendo días de
 |-------|-------------|-----------------|
 | T-5.1 | Vitest + RTL: tests de auth, creator info, schedule store | 2 |
 | T-5.2 | pytest + requests-mock: tests de backend TikTok API | 1.5 |
-| T-5.3 | QA responsive y accesibilidad | 1.5 |
+| T-5.3 | QA responsive, accesibilidad y unificación visual (`#F4F6FA`, `.dashboard-card`, acentos `#1E3A8A`, `QuickDock`) | 2 |
 | T-5.4 | `README.md`: registro de app en TikTok, OAuth, endpoints | 1 |
 | T-5.5 | Checklist de release y guía de renovación de token | 1 |
 | T-5.6 | `npm run build` y `npm run preview` | 0.5 |
@@ -360,12 +365,12 @@ Backend:
 | Sprint | Enfoque | Estado | Pruebas | Build |
 |--------|---------|--------|---------|-------|
 | Sprint 1 | Autenticación TikTok + backend base | ✅ Completado | 13 backend + 3 frontend | ✅ |
-| Sprint 2 | Creator Info + biblioteca de videos | ✅ Completado | 21 backend + 3 frontend | ✅ |
-| Sprint 3 | Calendario semana/mes/Hoy | ✅ Completado | 21 backend + 12 frontend | ✅ |
-| Sprint 4 | Asignación y publicación en TikTok | ✅ Completado | 28 backend + 12 frontend | ✅ |
-| Sprint 5 | Calidad, release y documentación | ✅ Completado | 35 backend + 21 frontend | ✅ |
+| Sprint 2 | Creator Info + biblioteca de videos + persistencia | ✅ Completado | 21 backend + 7 frontend | ✅ |
+| Sprint 3 | Calendario semana/mes/Hoy + popover de horas | ✅ Completado | 21 backend + 14 frontend | ✅ |
+| Sprint 4 | Asignación y publicación en TikTok | ✅ Completado | 28 backend + 14 frontend | ✅ |
+| Sprint 5 | Calidad, rediseño UI, release y documentación | ✅ Completado | 35 backend + 27 frontend | ✅ |
 
-**Total:** 5/5 sprints completados · 35 pruebas backend · 21 pruebas frontend · 0 errores en resiliencia/consistencia/stress
+**Total:** 5/5 sprints completados · 35 pruebas backend · 27 pruebas frontend (8 archivos Vitest) · 0 errores en resiliencia/consistencia/stress
 
 ---
 

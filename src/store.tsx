@@ -1,4 +1,17 @@
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, ReactNode, useEffect, useRef } from 'react'
+import {
+  saveVideo,
+  getAllVideos,
+  deleteVideo,
+  savePendingFile,
+  getAllPendingFiles,
+  deletePendingFile,
+  clearPendingFiles,
+  StoredVideo,
+} from './lib/indexedDB'
+
+const SELECTED_VIDEO_STORAGE_KEY = 'tiktok_publisher_selected_video_id'
+const SCHEDULED_POSTS_STORAGE_KEY = 'tiktok_publisher_scheduled_posts'
 
 export interface Video {
   id: string
@@ -6,6 +19,11 @@ export interface Video {
   url: string // object URL
   size: number
   type: string
+}
+
+export interface PendingFile {
+  id: string
+  file: File
 }
 
 export interface ScheduledPost {
@@ -17,8 +35,12 @@ export interface ScheduledPost {
 
 interface SchedulerContextType {
   videos: Video[]
+  pendingFiles: PendingFile[]
   scheduledPosts: ScheduledPost[]
   addVideo: (file: File) => Promise<void>
+  addPendingFiles: (files: File[]) => Promise<void>
+  removePendingFile: (id: string) => void
+  uploadPendingFiles: () => Promise<void>
   removeVideo: (id: string) => void
   schedulePost: (videoId: string, publishAt: string) => void
   removeScheduledPost: (id: string) => void
@@ -27,15 +49,133 @@ interface SchedulerContextType {
   setSelectedVideoId: (id: string | null) => void
   openModal: boolean
   setOpenModal: (b: boolean) => void
+  // Drag & Drop
+  draggedVideoId: string | null
+  setDraggedVideo: (id: string | null) => void
+  dropTargetSlot: { day: Date; hour: number } | null
+  setDropTarget: (slot: { day: Date; hour: number } | null) => void
+  // Persistencia
+  isLoadingVideos: boolean
 }
 
 const SchedulerContext = createContext<SchedulerContextType | undefined>(undefined)
 
+function readStoredSelectedVideoId(): string | null {
+  try {
+    return localStorage.getItem(SELECTED_VIDEO_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function readStoredScheduledPosts(): ScheduledPost[] {
+  try {
+    const raw = localStorage.getItem(SCHEDULED_POSTS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function toFile(stored: StoredVideo): File {
+  try {
+    return new File([stored.blob], stored.name, { type: stored.type || 'video/mp4' })
+  } catch {
+    return stored.blob as File
+  }
+}
+
 export function SchedulerProvider({ children }: { children: ReactNode }) {
   const [videos, setVideos] = useState<Video[]>([])
-  const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>([])
-  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null)
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([])
+  const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>(readStoredScheduledPosts)
+  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(readStoredSelectedVideoId)
   const [openModal, setOpenModal] = useState(false)
+  const [isLoadingVideos, setIsLoadingVideos] = useState(true)
+  // Drag & Drop state
+  const [draggedVideoId, setDraggedVideo] = useState<string | null>(null)
+  const [dropTargetSlot, setDropTarget] = useState<{ day: Date; hour: number } | null>(null)
+
+  const pendingFilesRef = useRef<PendingFile[]>(pendingFiles)
+  pendingFilesRef.current = pendingFiles
+
+  const videosRef = useRef<Video[]>(videos)
+  videosRef.current = videos
+
+  // Persistir selectedVideoId en localStorage
+  useEffect(() => {
+    try {
+      if (selectedVideoId) {
+        localStorage.setItem(SELECTED_VIDEO_STORAGE_KEY, selectedVideoId)
+      } else {
+        localStorage.removeItem(SELECTED_VIDEO_STORAGE_KEY)
+      }
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }, [selectedVideoId])
+
+  // Persistir scheduledPosts en localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(SCHEDULED_POSTS_STORAGE_KEY, JSON.stringify(scheduledPosts))
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }, [scheduledPosts])
+
+  // Cargar videos y archivos pendientes desde IndexedDB al montar
+  useEffect(() => {
+    let mounted = true
+    Promise.allSettled([getAllVideos(), getAllPendingFiles()]).then(
+      ([videosResult, pendingResult]) => {
+        if (!mounted) return
+
+        if (videosResult.status === 'fulfilled') {
+          const loadedVideos: Video[] = videosResult.value.map((v) => ({
+            id: v.id,
+            name: v.name,
+            url: URL.createObjectURL(v.blob),
+            size: v.size,
+            type: v.type,
+          }))
+
+          setVideos((prev) => {
+            const loadedIds = new Set(loadedVideos.map((v) => v.id))
+            const merged = [...loadedVideos, ...prev.filter((v) => !loadedIds.has(v.id))]
+            const validIds = new Set(merged.map((v) => v.id))
+
+            setSelectedVideoId((curr) => (curr && validIds.has(curr) ? curr : null))
+            setScheduledPosts((curr) => curr.filter((p) => validIds.has(p.videoId)))
+            return merged
+          })
+        } else if (typeof indexedDB !== 'undefined') {
+          console.error('Error cargando videos desde IndexedDB:', videosResult.reason)
+        }
+
+        if (pendingResult.status === 'fulfilled') {
+          const loadedPending: PendingFile[] = pendingResult.value.map((v) => ({
+            id: v.id,
+            file: toFile(v),
+          }))
+          setPendingFiles((prev) => {
+            const loadedIds = new Set(loadedPending.map((p) => p.id))
+            return [...loadedPending, ...prev.filter((p) => !loadedIds.has(p.id))]
+          })
+        } else if (typeof indexedDB !== 'undefined') {
+          console.error('Error cargando lista pendiente desde IndexedDB:', pendingResult.reason)
+        }
+
+        setIsLoadingVideos(false)
+      }
+    )
+
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   const addVideo = useCallback(async (file: File) => {
     const url = URL.createObjectURL(file)
@@ -47,14 +187,76 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
       type: file.type,
     }
     setVideos((prev) => [...prev, video])
+    try {
+      await saveVideo({
+        id: video.id,
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        blob: file,
+      })
+    } catch (err) {
+      if (typeof indexedDB !== 'undefined') {
+        console.error('Error guardando video en IndexedDB:', err)
+      }
+    }
   }, [])
 
+  const addPendingFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return
+    const items: PendingFile[] = files.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+    }))
+    setPendingFiles((prev) => [...prev, ...items])
+    await Promise.all(
+      items.map(async ({ id, file }) => {
+        try {
+          await savePendingFile({
+            id,
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            blob: file,
+          })
+        } catch (err) {
+          if (typeof indexedDB !== 'undefined') {
+            console.error('Error guardando archivo pendiente en IndexedDB:', err)
+          }
+        }
+      })
+    )
+  }, [])
+
+  const removePendingFile = useCallback((id: string) => {
+    setPendingFiles((prev) => prev.filter((item) => item.id !== id))
+    deletePendingFile(id).catch(() => {
+      // Ignorar errores de IndexedDB
+    })
+  }, [])
+
+  const uploadPendingFiles = useCallback(async () => {
+    const current = pendingFilesRef.current
+    if (current.length === 0) return
+    await Promise.all(current.map((item) => addVideo(item.file)))
+    setPendingFiles([])
+    try {
+      await clearPendingFiles()
+    } catch {
+      // Ignorar errores de IndexedDB
+    }
+  }, [addVideo])
+
   const removeVideo = useCallback((id: string) => {
-    const video = videos.find((v) => v.id === id)
+    const video = videosRef.current.find((v) => v.id === id)
     if (video) URL.revokeObjectURL(video.url)
     setVideos((prev) => prev.filter((v) => v.id !== id))
     setScheduledPosts((prev) => prev.filter((p) => p.videoId !== id))
-  }, [videos])
+    setSelectedVideoId((curr) => (curr === id ? null : curr))
+    deleteVideo(id).catch(() => {
+      // Ignorar errores de IndexedDB
+    })
+  }, [])
 
   const schedulePost = useCallback((videoId: string, publishAt: string) => {
     const post: ScheduledPost = {
@@ -84,8 +286,12 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
     <SchedulerContext.Provider
       value={{
         videos,
+        pendingFiles,
         scheduledPosts,
         addVideo,
+        addPendingFiles,
+        removePendingFile,
+        uploadPendingFiles,
         removeVideo,
         schedulePost,
         removeScheduledPost,
@@ -94,6 +300,11 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
         setSelectedVideoId,
         openModal,
         setOpenModal,
+        draggedVideoId,
+        setDraggedVideo,
+        dropTargetSlot,
+        setDropTarget,
+        isLoadingVideos,
       }}
     >
       {children}
