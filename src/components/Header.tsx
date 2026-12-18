@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { LayoutDashboard, Upload, Clock, Menu, X, User, Play, Send } from 'lucide-react'
+import { LayoutDashboard, Upload, Clock, Menu, X } from 'lucide-react'
+import TikTokAuth from './TikTokAuth'
 
 interface HeaderProps {
   activeTab: 'calendario' | 'videos' | 'programadas'
@@ -49,11 +50,9 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
           ))}
         </nav>
 
-        {/* Usuario / acciones derecha */}
+        {/* Estado de autenticación TikTok / acciones derecha */}
         <div className="flex items-center gap-3">
-          <button className="p-2 text-gray-400 hover:text-gray-600 transition rounded hover:bg-gray-100">
-            <User className="w-5 h-5" />
-          </button>
+          <TikTokAuth />
           {/* Menú móvil */}
           <button
             className="md:hidden p-2 text-gray-600 hover:text-gray-900 transition"

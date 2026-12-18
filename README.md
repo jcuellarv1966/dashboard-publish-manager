@@ -13,9 +13,12 @@ Stack: React + Vite + Tailwind CSS (frontend) y FastAPI (backend).
 │   ├── sprints/                  Ciclo de sprints (.md, .pdf)
 │   ├── analisis/                 Validación de alineación con TikTok API
 │   └── capturas/                 Diapositivas del tutorial (PNG) + índice de trazabilidad
+├── server/                       Backend FastAPI (OAuth y endpoints /api/*)
+├── tests/                        Pruebas unitarias del backend (pytest)
 ├── scripts/
 │   ├── generar_pdfs_final.py     Generador vigente de los PDF (markdown → xhtml2pdf)
 │   └── historico/                Versiones anteriores del generador (solo referencia)
+├── .env.example                  Plantilla de credenciales TikTok (sin secretos)
 ├── index.html                    Entrada de Vite
 ├── package.json                  Dependencias y comandos del frontend
 ├── vite.config.ts                Configuración de Vite
@@ -25,6 +28,23 @@ Stack: React + Vite + Tailwind CSS (frontend) y FastAPI (backend).
 
 Los archivos de configuración de Vite/Tailwind permanecen en la raíz porque son
 requeridos por el build; `src/` se mantiene sin cambios.
+
+## Backend y autenticación (Sprint 1)
+
+Copiar `.env.example` a `.env` y completar las credenciales del TikTok Developer
+Portal. El flujo usa **PKCE (S256)**: `/api/auth/url` genera `code_challenge` y
+guarda el `code_verifier`, que se envía en el intercambio del `code`. El token de
+acceso nunca se envía al frontend: `/api/auth/status` solo devuelve validez,
+scopes y expiración.
+
+Endpoints disponibles:
+
+| Método | Ruta | Función |
+|--------|------|---------|
+| GET | `/api/auth/url` | URL de autorización TikTok (scope `video.publish`) |
+| GET | `/api/auth/callback` | Intercambia `code` por token y vuelve a la SPA |
+| GET | `/api/auth/status` | Estado del token sin exponer secretos |
+| POST | `/api/auth/logout` | Borra el token del backend |
 
 ## Comandos
 
@@ -38,6 +58,15 @@ npm run dev
 # Build y vista previa de producción
 npm run build
 npm run preview
+
+# Pruebas unitarias del frontend (authStore)
+npm test
+
+# Backend (terminal aparte, puerto 8000; Vite hace proxy de /api)
+python3 -m uvicorn server.main:app --reload --port 8000
+
+# Pruebas unitarias del backend (OAuth y endpoints)
+npm run test:backend
 
 # Regenerar los PDF (se ejecuta desde la raíz del proyecto)
 python3 scripts/generar_pdfs_final.py
@@ -57,3 +86,17 @@ python3 scripts/generar_pdfs_final.py docs/sprints/SPRINTS_TIKTOK_API.md
   conceptuales, por lo que los PDF deben regenerarse con ese script.
 - Hasta pasar la auditoría de TikTok, todas las publicaciones son privadas
   (visibles solo para la cuenta propietaria).
+
+## Estado del Sprint 1
+
+| Tarea | Estado | Implementación |
+|-------|--------|----------------|
+| T-1.1 | Hecha | Vite + React + TS + Tailwind, proxy `/api` en `vite.config.ts`, `.env.example` |
+| T-1.2 | Hecha | Estructura `src/` y `server/` |
+| T-1.3 | Hecha | `server/oauth.py`: authorize, callback, refresh, estado del token |
+| T-1.4 | Hecha | `server/main.py`: `/api/auth/url`, `/callback`, `/status`, `/logout` |
+| T-1.5 | Hecha | `src/lib/authStore.ts` (Zustand) |
+| T-1.6 | Hecha | `src/components/TikTokAuth.tsx` |
+| T-1.7 | Hecha | `Header.tsx` con estado de autenticación y badge de scope |
+| T-1.8 | Hecha | `App.tsx`: Header fijo + área de contenido SPA |
+| T-1.9 | Hecha | 11 pruebas backend + 3 pruebas frontend (`npm run test:backend`, `npm test`) |
