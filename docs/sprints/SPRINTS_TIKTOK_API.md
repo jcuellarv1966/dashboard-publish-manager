@@ -1,10 +1,11 @@
 # Ciclo de Sprints — App de Programación para TikTok (Content Posting API)
 
-**Versión:** 2.0 · **Fecha:** 17 de diciembre de 2026  
+**Versión:** 2.0 · **Fecha:** 18 de diciembre de 2026  
 **Metodología:** Scrum adaptado (1 persona, desarrollador full-stack)  
 **Duración:** 5 sprints × 1 semana = 5 semanas (≈ 12.5 días efectivos de desarrollo)  
 **Stack:** React + Vite + Tailwind CSS · Backend FastAPI · TikTok Content Posting API v2  
-**Documento base:** `PLAN_TRABAJO_TIKTOK_API.md`
+**Documento base:** `PLAN_TRABAJO_TIKTOK_API.md`  
+**Estado:** Todos los sprints completados (100%)
 
 ---
 
@@ -278,11 +279,11 @@ La vista Mes ahora renderiza todos los días del mes actual (incluyendo días de
 
 | Semana | Sprint | Entregable principal | Estado |
 |--------|--------|----------------------|--------|
-| Semana 1 | Sprint 1 | OAuth TikTok + backend base | 🔲 Pendiente |
-| Semana 2 | Sprint 2 | Creator Info + biblioteca de videos | 🔲 Pendiente |
-| Semana 3 | Sprint 3 | Calendario semana/mes/Hoy | 🔲 Pendiente |
-| Semana 4 | Sprint 4 | Asignación y publicación en TikTok | 🔲 Pendiente |
-| Semana 5 | Sprint 5 | Calidad, release y documentación | 🔲 Pendiente |
+| Semana 1 | Sprint 1 | OAuth TikTok + backend base | ✅ Completado |
+| Semana 2 | Sprint 2 | Creator Info + biblioteca de videos | ✅ Completado |
+| Semana 3 | Sprint 3 | Calendario semana/mes/Hoy | ✅ Completado |
+| Semana 4 | Sprint 4 | Asignación y publicación en TikTok | ✅ Completado |
+| Semana 5 | Sprint 5 | Calidad, release y documentación | ✅ Completado |
 
 ---
 
@@ -351,6 +352,20 @@ Backend:
 | **Estado asíncrono** | `publish_id` se consulta con `status/fetch` hasta `PUBLISH_COMPLETE`. |
 | **Access token** | Nunca al frontend; solo backend. Refresh vía Login Kit. |
 | **Auditoría** | Requerida para levantar restricción privada; solicitar tras pruebas exitosas. |
+
+---
+
+## 7. Resumen de Sprint Completados
+
+| Sprint | Enfoque | Estado | Pruebas | Build |
+|--------|---------|--------|---------|-------|
+| Sprint 1 | Autenticación TikTok + backend base | ✅ Completado | 13 backend + 3 frontend | ✅ |
+| Sprint 2 | Creator Info + biblioteca de videos | ✅ Completado | 21 backend + 3 frontend | ✅ |
+| Sprint 3 | Calendario semana/mes/Hoy | ✅ Completado | 21 backend + 12 frontend | ✅ |
+| Sprint 4 | Asignación y publicación en TikTok | ✅ Completado | 28 backend + 12 frontend | ✅ |
+| Sprint 5 | Calidad, release y documentación | ✅ Completado | 35 backend + 21 frontend | ✅ |
+
+**Total:** 5/5 sprints completados · 35 pruebas backend · 21 pruebas frontend · 0 errores en resiliencia/consistencia/stress
 
 ---
 

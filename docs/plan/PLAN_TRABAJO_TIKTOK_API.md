@@ -1,9 +1,10 @@
 # Plan de Trabajo — App de Programación para TikTok (Content Posting API)
 
-**Versión:** 2.0 · **Fecha:** 17 de diciembre de 2026  
+**Versión:** 2.0 · **Fecha:** 18 de diciembre de 2026  
 **Plataforma:** TikTok (Content Posting API — Direct Post)  
-**Stack:** React + Vite + Tailwind CSS · Backend FastAPI · Graph API de TikTok v2  
-**Página/Cuenta:** Perfil de TikTok del usuario autorizado (video.publish scope)
+**Stack:** React + Vite + Tailwind CSS · Backend FastAPI · TikTok Content Posting API v2  
+**Página/Cuenta:** Perfil de TikTok del usuario autorizado (video.publish scope)  
+**Estado:** Todos los sprints completados (Sprint 1 a 5)
 
 ---
 
@@ -185,10 +186,12 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 
 1. `server/main.py`: aplicación FastAPI, CORS, endpoints `/api/*`, `response_model` con schemas Pydantic, registro de manejadores globales de excepción.
 2. `server/oauth.py`: flujo Login Kit (authorize, callback, refresh, estado del token), PKCE S256, `TIMEOUT` configurable vía `TIKTOK_REQUEST_TIMEOUT`, persistencia opcional en JSON.
-3. `server/schemas.py`: modelos Pydantic para validación de respuestas (`HealthResponse`, `AuthUrlResponse`, `AuthStatusResponse`, `LogoutResponse`, `OAuthErrorDetail`).
+3. `server/schemas.py`: modelos Pydantic para validación de respuestas (`HealthResponse`, `AuthUrlResponse`, `AuthStatusResponse`, `LogoutResponse`, `OAuthErrorDetail`, `CreatorInfoResponse`, `SchedulePostRequest`, `SchedulePostResponse`, `PublishStatusResponse`, `ScheduleListResponse`, `UploadChunkRequest`).
 4. `server/exceptions.py`: manejadores globales de excepción (`OAuthError` → 400, `Exception` → 500).
 5. `server/storage.py`: capa de persistencia opcional en JSON (`OAUTH_STORAGE_TYPE=json`) para sobrevivir reinicios del servidor; escritura atómica.
-6. `scripts/register_app.py`: checklist para registrar app en TikTok Developer Portal y activar Content Posting API + Direct Post.
+6. `server/tiktok_api.py`: cliente TikTok Content Posting API v2 (`query_creator_info`, `video_init`, `send_video_file`, `status_fetch`).
+7. `server/video_api.py`: gestión de videos locales con validación MP4/H.264 (ftyp box, códec avc1).
+8. `scripts/register_app.py`: checklist para registrar app en TikTok Developer Portal y activar Content Posting API + Direct Post.
 
 ### Variables de entorno adicionales
 | Variable | Default | Descripción |
@@ -212,15 +215,15 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 1. **Autenticación TikTok** — botón "Conectar con TikTok"; redirige a Login Kit; vuelve con access token.
 2. **Información del creador** — tras conectar, llama Query Creator Info y muestra: cuenta de destino, opciones de privacidad, duet/comment/stitch disponibles, duración máxima de video.
 3. **Subir videos** — zona de arrastre o selector múltiple; valida MP4/H.264; lista con nombre, tamaño, miniatura.
-4. **Calendario** — toggle Semana / Mes / Hoy; selección de días y horas.
+4. **Calendario** — toggle Semana / Mes / Hoy; selección de días y horas. Vista Mes muestra todas las fechas del mes con navegación anterior/siguiente e indicador de publicaciones por día.
 5. **Asignación y revisión** — tabla `Día | Hora | Video | Caption | Privacidad | Duet | Comment | Stitch | Estado` con:
    - select de nivel de privacidad (de `privacy_level_options`),
    - checkboxes duet/comment/stitch (respetando `disabled` del creador),
    - campo de timestamp de portada (cover thumbnail),
-   - botón masivo "Aplicar a todos los slots del día",
    - resumen y botón "Programar en TikTok".
 6. **Progreso de publicación** — barra por publish_id: `pending → uploading → processing → published (private)`.
 7. **Lista de programados** — tabla con publish_id, status de TikTok, enlace al perfil (privado hasta auditoría).
+8. **Advertencia de restricción privada** — banner visible cuando el usuario está autenticado, recordando que las publicaciones son privadas hasta aprobar la auditoría de TikTok.
 
 ---
 
@@ -274,16 +277,18 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 
 1. Proyecto Vite + React + TS + Tailwind en `src/`.
 2. Backend FastAPI en `server/` con `.env.example` (CLIENT_KEY, CLIENT_SECRET, REDIRECT_URI — sin secretos versionados).
-3. `tiktok_api.py` y `oauth.py` compartidos por API (una sola fuente de verdad para TikTok API).
+3. `server/tiktok_api.py`, `server/oauth.py`, `server/video_api.py`, `server/schemas.py`, `server/exceptions.py`, `server/storage.py` — capa completa de backend.
 4. Flujo OAuth completo: autorización → callback → token → refresh.
 5. Panel de Query Creator Info con opciones de privacidad e interacción.
 6. Subida de videos MP4/H.264 con validación y miniaturas.
 7. Calendario Semana/Mes/Hoy con selección de días y horas.
 8. Tabla de asignación con privacidad, duet, comment, stitch, cover timestamp.
 9. Flujo end-to-end: `video/init` → subida de chunks → `status/fetch` → `PUBLISH_COMPLETE`.
-10. Manejo de restricción de visualización privada (pre-auditoría).
+10. Manejo de restricción de visualización privada (pre-auditoría) con banner visible en UI.
 11. `README.md` con arranque, registro de app en TikTok, OAuth, endpoints.
-12. Checklist de release y guía de renovación de token.
+12. Checklist de release (`docs/release/CHECKLIST_RELEASE.md`) y guía de renovación de token (`docs/release/GUIA_RENOVACION_TOKEN.md`).
+13. Pruebas unitarias (Vitest + pytest) y de integración (requests-mock) pasando.
+14. Pruebas de resiliencia, consistencia y stress con 0 errores.
 
 ---
 
