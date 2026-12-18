@@ -100,7 +100,8 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState<AppTab>('calendario')
   const [today] = useState(new Date())
   const [publishResults, setPublishResults] = useState<PublishResult[]>([])
-  const { scheduledPosts, videos, selectedVideoId, schedulePost, removeScheduledPost } = useScheduler()
+  const { scheduledPosts, videos, selectedVideoIds, schedulePosts, removeScheduledPost } =
+    useScheduler()
 
   const handlePublish = useCallback((posts: any[]) => {
     const results: PublishResult[] = posts.map((p) => ({
@@ -145,8 +146,8 @@ function AppContent() {
           day={today}
           videos={videos}
           postsBySlot={postsBySlot}
-          selectedVideoId={selectedVideoId}
-          schedulePost={schedulePost}
+          selectedVideoIds={selectedVideoIds}
+          schedulePosts={schedulePosts}
           onRemovePost={removeScheduledPost}
           postVideoMap={postVideoMap}
         />

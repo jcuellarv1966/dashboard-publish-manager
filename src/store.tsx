@@ -11,6 +11,7 @@ import {
 } from './lib/indexedDB'
 
 const SELECTED_VIDEO_STORAGE_KEY = 'tiktok_publisher_selected_video_id'
+const SELECTED_VIDEOS_STORAGE_KEY = 'tiktok_publisher_selected_video_ids'
 const SCHEDULED_POSTS_STORAGE_KEY = 'tiktok_publisher_scheduled_posts'
 
 export interface Video {
@@ -43,10 +44,13 @@ interface SchedulerContextType {
   uploadPendingFiles: () => Promise<void>
   removeVideo: (id: string) => void
   schedulePost: (videoId: string, publishAt: string) => void
+  schedulePosts: (videoIds: string[], publishAt: string) => void
   removeScheduledPost: (id: string) => void
   togglePublish: (id: string) => void
   selectedVideoId: string | null
   setSelectedVideoId: (id: string | null) => void
+  selectedVideoIds: string[]
+  setSelectedVideoIds: (ids: string[] | ((prev: string[]) => string[])) => void
   openModal: boolean
   setOpenModal: (b: boolean) => void
   // Drag & Drop
@@ -60,12 +64,39 @@ interface SchedulerContextType {
 
 const SchedulerContext = createContext<SchedulerContextType | undefined>(undefined)
 
-function readStoredSelectedVideoId(): string | null {
+function readStoredSelectedVideoIds(): string[] {
   try {
-    return localStorage.getItem(SELECTED_VIDEO_STORAGE_KEY)
+    const raw = localStorage.getItem(SELECTED_VIDEOS_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.filter((id): id is string => typeof id === 'string')
+      }
+    }
+    // Compatibilidad con la versión que guardaba un solo video seleccionado.
+    const single = localStorage.getItem(SELECTED_VIDEO_STORAGE_KEY)
+    return single ? [single] : []
   } catch {
-    return null
+    return []
   }
+}
+
+/**
+ * Videos que deben programarse al soltar/click en un slot:
+ * - Si se arrastra un video que está dentro de la selección, se programan todos los seleccionados.
+ * - Si se arrastra un video fuera de la selección, se programa solo ese video.
+ * - Sin arrastre, se programan todos los seleccionados.
+ */
+export function resolveVideoIdsForSchedule(
+  selectedVideoIds: string[],
+  draggedVideoId: string | null
+): string[] {
+  if (draggedVideoId) {
+    return selectedVideoIds.includes(draggedVideoId)
+      ? selectedVideoIds
+      : [draggedVideoId]
+  }
+  return selectedVideoIds
 }
 
 function readStoredScheduledPosts(): ScheduledPost[] {
@@ -91,7 +122,9 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
   const [videos, setVideos] = useState<Video[]>([])
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([])
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>(readStoredScheduledPosts)
-  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(readStoredSelectedVideoId)
+  const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>(readStoredSelectedVideoIds)
+  // Compatibilidad: el video "activo" sigue siendo el primero de la selección.
+  const selectedVideoId = selectedVideoIds[0] ?? null
   const [openModal, setOpenModal] = useState(false)
   const [isLoadingVideos, setIsLoadingVideos] = useState(true)
   // Drag & Drop state
@@ -104,9 +137,10 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
   const videosRef = useRef<Video[]>(videos)
   videosRef.current = videos
 
-  // Persistir selectedVideoId en localStorage
+  // Persistir la selección múltiple (y el video activo por compatibilidad)
   useEffect(() => {
     try {
+      localStorage.setItem(SELECTED_VIDEOS_STORAGE_KEY, JSON.stringify(selectedVideoIds))
       if (selectedVideoId) {
         localStorage.setItem(SELECTED_VIDEO_STORAGE_KEY, selectedVideoId)
       } else {
@@ -115,7 +149,7 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignorar si localStorage no está disponible
     }
-  }, [selectedVideoId])
+  }, [selectedVideoIds, selectedVideoId])
 
   // Persistir scheduledPosts en localStorage
   useEffect(() => {
@@ -147,7 +181,7 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
             const merged = [...loadedVideos, ...prev.filter((v) => !loadedIds.has(v.id))]
             const validIds = new Set(merged.map((v) => v.id))
 
-            setSelectedVideoId((curr) => (curr && validIds.has(curr) ? curr : null))
+            setSelectedVideoIds((curr) => curr.filter((id) => validIds.has(id)))
             setScheduledPosts((curr) => curr.filter((p) => validIds.has(p.videoId)))
             return merged
           })
@@ -273,9 +307,9 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
         // Ignorar errores de IndexedDB
       })
 
-      setSelectedVideoId(pending.id)
+      setSelectedVideoIds([pending.id])
     },
-    [pendingFiles, saveVideo, deletePendingFile, setSelectedVideoId]
+    [pendingFiles, saveVideo, deletePendingFile]
   )
 
   const uploadPendingFiles = useCallback(async () => {
@@ -295,20 +329,35 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
     if (video) URL.revokeObjectURL(video.url)
     setVideos((prev) => prev.filter((v) => v.id !== id))
     setScheduledPosts((prev) => prev.filter((p) => p.videoId !== id))
-    setSelectedVideoId((curr) => (curr === id ? null : curr))
+    setSelectedVideoIds((curr) => curr.filter((videoId) => videoId !== id))
     deleteVideo(id).catch(() => {
       // Ignorar errores de IndexedDB
     })
   }, [])
 
-  const schedulePost = useCallback((videoId: string, publishAt: string) => {
-    const post: ScheduledPost = {
-      id: crypto.randomUUID(),
-      videoId,
-      publishAt,
-      status: 'pending',
-    }
-    setScheduledPosts((prev) => [...prev, post])
+  // Programa varios videos en la misma fecha/hora (uno por publicación).
+  const schedulePosts = useCallback((videoIds: string[], publishAt: string) => {
+    if (videoIds.length === 0) return
+    setScheduledPosts((prev) => [
+      ...prev,
+      ...videoIds.map((videoId) => ({
+        id: crypto.randomUUID(),
+        videoId,
+        publishAt,
+        status: 'pending' as const,
+      })),
+    ])
+  }, [])
+
+  const schedulePost = useCallback(
+    (videoId: string, publishAt: string) => {
+      schedulePosts([videoId], publishAt)
+    },
+    [schedulePosts]
+  )
+
+  const setSelectedVideoId = useCallback((id: string | null) => {
+    setSelectedVideoIds(id ? [id] : [])
   }, [])
 
   const removeScheduledPost = useCallback((id: string) => {
@@ -338,10 +387,13 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
         uploadPendingFiles,
         removeVideo,
         schedulePost,
+        schedulePosts,
         removeScheduledPost,
         togglePublish,
         selectedVideoId,
         setSelectedVideoId,
+        selectedVideoIds,
+        setSelectedVideoIds,
         openModal,
         setOpenModal,
         draggedVideoId,

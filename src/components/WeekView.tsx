@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import { X } from 'lucide-react'
 import { formatDay } from '../lib/dateUtils'
+import { resolveVideoIdsForSchedule, useScheduler } from '../store'
 import CalendarDropZone from './CalendarDropZone'
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
@@ -9,8 +10,8 @@ interface WeekViewProps {
   days: Date[]
   postsBySlot: Record<string, string[]>
   videos: { id: string; name: string }[]
-  selectedVideoId: string | null
-  schedulePost: (videoId: string, publishAt: string) => void
+  selectedVideoIds: string[]
+  schedulePosts: (videoIds: string[], publishAt: string) => void
   onRemovePost?: (id: string) => void
   postVideoMap?: Record<string, string>
 }
@@ -24,15 +25,19 @@ export default function WeekView({
   days,
   postsBySlot,
   videos,
-  selectedVideoId,
-  schedulePost,
+  selectedVideoIds,
+  schedulePosts,
   onRemovePost,
   postVideoMap = {},
 }: WeekViewProps) {
+  const { draggedVideoId } = useScheduler()
+  const canSchedule = draggedVideoId !== null || selectedVideoIds.length > 0
+
   const handleCellClick = (day: Date, hour: number) => {
-    if (!selectedVideoId) return
+    const targetVideoIds = resolveVideoIdsForSchedule(selectedVideoIds, draggedVideoId)
+    if (targetVideoIds.length === 0) return
     const iso = `${format(day, 'yyyy-MM-dd')}T${String(hour).padStart(2, '0')}:00`
-    schedulePost(selectedVideoId, iso)
+    schedulePosts(targetVideoIds, iso)
   }
 
   return (
@@ -73,7 +78,7 @@ export default function WeekView({
                   <div
                     onClick={() => handleCellClick(day, hour)}
                     className={`w-full h-full flex flex-col gap-0.5 ${
-                      selectedVideoId ? 'cursor-pointer' : 'cursor-default'
+                      canSchedule ? 'cursor-pointer' : 'cursor-default'
                     }`}
                   >
                     {postIds.map((pid) => {

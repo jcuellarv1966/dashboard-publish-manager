@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { format, addDays, subDays, addWeeks, subWeeks } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { useScheduler } from '../store'
+import { useScheduler, resolveVideoIdsForSchedule } from '../store'
 import { useAuthStore } from '../lib/authStore'
 import WeekView from './WeekView'
 import DayView from './DayView'
@@ -28,10 +28,9 @@ export default function CalendarView() {
   const {
     scheduledPosts,
     videos,
-    schedulePost,
+    schedulePosts,
     removeScheduledPost,
-    selectedVideoId,
-    setSelectedVideoId,
+    selectedVideoIds,
     draggedVideoId,
     setDraggedVideo,
     dropTargetSlot,
@@ -66,10 +65,13 @@ export default function CalendarView() {
   }, {})
 
   const handleHourSelect = (day: Date, hour: number, explicitVideoId?: string | null) => {
-    const targetVideoId = explicitVideoId ?? selectedVideoId
-    if (!targetVideoId) return
+    const targetVideoIds = resolveVideoIdsForSchedule(
+      selectedVideoIds,
+      explicitVideoId ?? draggedVideoId
+    )
+    if (targetVideoIds.length === 0) return
     const iso = `${format(day, 'yyyy-MM-dd')}T${String(hour).padStart(2, '0')}:00`
-    schedulePost(targetVideoId, iso)
+    schedulePosts(targetVideoIds, iso)
   }
 
   const handlePrevious = () => {
@@ -107,16 +109,25 @@ export default function CalendarView() {
   useEffect(() => {
     const handleGlobalMouseUp = (e: MouseEvent) => {
       if (!draggedVideoId || !dropTargetSlot) return
+      const targetVideoIds = resolveVideoIdsForSchedule(selectedVideoIds, draggedVideoId)
+      if (targetVideoIds.length === 0) return
       const { day, hour } = dropTargetSlot
       const iso = `${format(day, 'yyyy-MM-dd')}T${String(hour).padStart(2, '0')}:00`
-      schedulePost(draggedVideoId, iso)
+      schedulePosts(targetVideoIds, iso)
       setDraggedVideo(null)
       setDropTarget(null)
     }
 
     window.addEventListener('mouseup', handleGlobalMouseUp)
     return () => window.removeEventListener('mouseup', handleGlobalMouseUp)
-  }, [draggedVideoId, dropTargetSlot, schedulePost, setDraggedVideo, setDropTarget])
+  }, [
+    draggedVideoId,
+    dropTargetSlot,
+    selectedVideoIds,
+    schedulePosts,
+    setDraggedVideo,
+    setDropTarget,
+  ])
 
   const openHoursForDay = (day: Date) => {
     if (closeTimeoutRef.current !== null) {
@@ -278,7 +289,7 @@ export default function CalendarView() {
             Suelta el video sobre un día o elige una hora
           </span>
         ) : (
-          !selectedVideoId &&
+          selectedVideoIds.length === 0 &&
           videos.length > 0 && (
             <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 px-2.5 py-1 rounded-lg">
               Selecciona o arrastra un video de la izquierda
@@ -293,8 +304,8 @@ export default function CalendarView() {
           days={days}
           postsBySlot={postsBySlot}
           videos={videos}
-          selectedVideoId={selectedVideoId}
-          schedulePost={schedulePost}
+          selectedVideoIds={selectedVideoIds}
+          schedulePosts={schedulePosts}
           onRemovePost={removeScheduledPost}
           postVideoMap={postVideoMap}
         />
@@ -303,8 +314,8 @@ export default function CalendarView() {
           day={anchorDate}
           videos={videos}
           postsBySlot={postsBySlot}
-          selectedVideoId={selectedVideoId}
-          schedulePost={schedulePost}
+          selectedVideoIds={selectedVideoIds}
+          schedulePosts={schedulePosts}
           onRemovePost={removeScheduledPost}
           postVideoMap={postVideoMap}
         />
@@ -316,9 +327,10 @@ export default function CalendarView() {
           postsBySlot={postsBySlot}
           hoveredDay={hoveredDay}
           activeDayForHours={activeDayForHours}
-          selectedVideoId={selectedVideoId}
+          selectedVideoIds={selectedVideoIds}
           draggedVideoId={draggedVideoId}
-          setSelectedVideoId={setSelectedVideoId}
+          setDraggedVideo={setDraggedVideo}
+          setDropTarget={setDropTarget}
           onOpenDay={openHoursForDay}
           onCloseDay={scheduleCloseHours}
           onClearDayNow={() => {
@@ -344,8 +356,10 @@ function MonthView({
   postsBySlot,
   hoveredDay,
   activeDayForHours,
-  selectedVideoId,
+  selectedVideoIds,
   draggedVideoId,
+  setDraggedVideo,
+  setDropTarget,
   onOpenDay,
   onCloseDay,
   onClearDayNow,
@@ -357,9 +371,10 @@ function MonthView({
   postsBySlot: Record<string, string[]>
   hoveredDay: Date | null
   activeDayForHours: Date | null
-  selectedVideoId: string | null
+  selectedVideoIds: string[]
   draggedVideoId: string | null
-  setSelectedVideoId: (id: string | null) => void
+  setDraggedVideo: (id: string | null) => void
+  setDropTarget: (slot: { day: Date; hour: number } | null) => void
   onOpenDay: (day: Date) => void
   onCloseDay: () => void
   onClearDayNow: () => void
@@ -367,7 +382,7 @@ function MonthView({
 }) {
   const [hoveredDropHour, setHoveredDropHour] = useState<number | null>(null)
   const today = new Date()
-  const activeVideoId = draggedVideoId || selectedVideoId
+  const hasActiveVideo = draggedVideoId !== null || selectedVideoIds.length > 0
 
   return (
     <div>
@@ -409,7 +424,7 @@ function MonthView({
                 if (draggedVideoId) {
                   e.preventDefault()
                   e.stopPropagation()
-                  setSelectedVideoId(draggedVideoId)
+                  // Conserva la selección múltiple para programarla al elegir la hora.
                   setDraggedVideo(null)
                   setDropTarget(null)
                   onOpenDay(day)
@@ -461,7 +476,7 @@ function MonthView({
                           <button
                             key={h}
                             type="button"
-                            disabled={!activeVideoId}
+                            disabled={!hasActiveVideo}
                             onMouseEnter={(e) => {
                               if (draggedVideoId) {
                                 e.preventDefault()
@@ -488,16 +503,14 @@ function MonthView({
                             }}
                             onClick={(e) => {
                               e.stopPropagation()
-                              const iso = `${dayKey}T${String(h).padStart(2, '0')}:00`
-                              const videoId = draggedVideoId || selectedVideoId
-                              if (videoId) {
-                                onSelectHour(day, h, videoId)
+                              if (hasActiveVideo) {
+                                onSelectHour(day, h, draggedVideoId)
                               }
                             }}
                             className={`relative h-7 rounded-lg text-[11px] font-semibold transition flex items-center justify-center gap-1 ${
                               isDropHovered
                                 ? 'bg-[#1E3A8A] text-white ring-2 ring-indigo-300'
-                                : activeVideoId
+                                : hasActiveVideo
                                 ? slotCount > 0
                                   ? 'bg-[#EEF2FF] text-[#1E3A8A] border border-indigo-200 hover:bg-[#1E3A8A] hover:text-white'
                                   : 'bg-slate-100/80 text-slate-700 hover:bg-[#1E3A8A] hover:text-white'

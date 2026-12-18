@@ -1,6 +1,7 @@
 # Ciclo de Sprints — App de Programación para TikTok (Content Posting API)
 
-**Versión:** 2.0 · **Fecha:** 18 de diciembre de 2026  
+**Versión:** 2.1 · **Fecha:** 18 de diciembre de 2026  
+**Última actualización:** 18 de diciembre de 2026 — rediseño de INSUMOS, selección múltiple de videos y programación conjunta en un mismo slot.  
 **Metodología:** Scrum adaptado (1 persona, desarrollador full-stack)  
 **Duración:** 5 sprints × 1 semana = 5 semanas (≈ 12.5 días efectivos de desarrollo)  
 **Stack:** React + Vite + Tailwind CSS · Backend FastAPI · TikTok Content Posting API v2  
@@ -14,8 +15,8 @@
 | Sprint | Enfoque principal | Fases del Plan de Trabajo | Duración | Entregable clave |
 |--------|-------------------|---------------------------|----------|------------------|
 | **Sprint 1** | Autenticación TikTok + backend base | 0 · Base · 1 · OAuth TikTok | 1 semana | Usuario conectado con scope `video.publish`; endpoints de auth |
-| **Sprint 2** | Información del creador + videos | 2 · Creator Info · 4 · Videos | 1 semana | Panel de opciones de privacidad/interacción; biblioteca de videos MP4/H.264 |
-| **Sprint 3** | Calendario de publicación | 5 · Calendario | 1 semana | Calendario semanal/mensual/Hoy con selección de días y horas |
+| **Sprint 2** | Información del creador + videos | 2 · Creator Info · 4 · Videos | 1 semana | Panel de opciones de privacidad/interacción; biblioteca de videos MP4/H.264 con selección múltiple |
+| **Sprint 3** | Calendario de publicación | 5 · Calendario | 1 semana | Calendario semanal/mensual/Hoy con selección de días y horas y programación conjunta en un slot |
 | **Sprint 4** | Asignación y publicación en TikTok | 6 · Asignación · 7 · Publicación | 1 semana | `video/init`, subida de chunks, `status/fetch`, flujo end-to-end |
 | **Sprint 5** | Calidad, release y documentación | 8 · Calidad | 1 semana | Tests, QA, README, build, restricción privada pre-auditoría, suite de auditoría (stress/resiliencia/consistencia), vista Slots Ocupados |
 
@@ -80,7 +81,7 @@
 
 **Goal:** Obtener opciones de privacidad/interacción de TikTok (Query Creator Info) y gestionar videos MP4/H.264.
 
-**Duración:** 1 semana · **Puntos:** 13 (US-04, US-05, US-06, US-07)
+**Duración:** 1 semana · **Puntos:** 15 (US-04, US-05, US-06, US-07, US-17)
 
 #### Requerimientos / Historias de usuario
 
@@ -90,6 +91,7 @@
 | US-05 | Como usuario, quiero subir videos MP4 con codificación H.264 que cumplan requisitos de TikTok. | Input acepta video/*; valida MP4/H.264; rechaza archivos inválidos con mensaje claro. |
 | US-06 | Como usuario, quiero ver mis videos subidos con nombre, tamaño y miniatura. | Lista muestra nombre, tamaño, preview. Botón para eliminar. |
 | US-07 | Como usuario, quiero eliminar un video de la biblioteca. | Se revoca el recurso y desaparece de la lista y de slots asociados. |
+| US-17 | Como usuario, quiero seleccionar varios videos a la vez (incluido "Seleccionar todos") para programarlos juntos. | La sección INSUMOS muestra una casilla por video y "Seleccionar todos"; los marcados quedan resaltados, se contabilizan y persisten tras recargar. |
 
 #### Tareas técnicas
 
@@ -100,11 +102,12 @@
 | T-2.3 | `CreatorInfoPanel.tsx`: mostrar opciones de privacidad, duet, comment, stitch, duración máxima | 1.5 |
 | T-2.4 | Endpoints `GET /api/videos`, `POST /api/videos`, `DELETE /api/videos/{id}` | 1.5 |
 | T-2.5 | Validación MP4/H.264 en backend (cabecera `ftyp`, códec) | 1 |
-| T-2.6 | `UploadView.tsx` + `VideoDraggable.tsx`: zona de arrastre desde equipo, selector múltiple, tarjetas arrastrables y diseño `SPRINT 2 · INSUMOS` | 2 |
-| T-2.7 | `indexedDB.ts` + `store.tsx`: persistencia de `videos` y `pendingFiles` en IndexedDB (`DB_VERSION = 2`) y selección en `localStorage` | 1.5 |
+| T-2.6 | `UploadView.tsx` + `VideoDraggable.tsx`: rediseño visual de INSUMOS como lista (casillas, miniatura, tamaño con 1 decimal + `id` corto, pie de conteo), zona de arrastre y selector con botón carpeta; tarjetas arrastrables | 2 |
+| T-2.7 | `indexedDB.ts` + `store.tsx`: persistencia de `videos` y `pendingFiles` en IndexedDB (`DB_VERSION = 2`) y de la selección múltiple `selectedVideoIds` en `localStorage` | 1.5 |
 | T-2.8 | `CsvImportCard.tsx`: tarjeta `CSV como insumo` para importar fechas desde archivos `.csv` | 1 |
 | T-2.9 | Pruebas unitarias de creator info, IndexedDB y persistencia del store (`indexedDB.test.ts`, `store.test.tsx`) | 1.5 |
-| **Total Sprint 2** | | **13 horas** |
+| T-2.10 | Selección múltiple en `store.tsx`: `selectedVideoIds`, `setSelectedVideoIds`, compatibilidad con `selectedVideoId` y helper `resolveVideoIdsForSchedule` | 2 |
+| **Total Sprint 2** | | **15 horas** |
 
 #### KPIs
 
@@ -123,8 +126,9 @@
 | UT-2.3 | `addVideo` en store | Agregar video simulado | Aparece en `videos` con id, name, size, type, previewUrl |
 | UT-2.4 | `indexedDB` (`saveVideo` / `getAllVideos`) | Conversión `Blob`→`ArrayBuffer` previa a transacción | Persiste sin `TransactionInactiveError` y restaura tras recarga |
 | UT-2.5 | `SchedulerProvider` + `UploadView` | Recarga con videos, cola pendiente y selección | Restaura `videos`, `pendingFiles`, `selectedVideoId` y `scheduledPosts` |
+| UT-2.6 | `MultiSelectSchedule.test.tsx` | "Seleccionar todos" con 3 videos disponibles | Los 3 quedan marcados, aparece "3 videos seleccionados" y la selección se persiste en `localStorage` |
 
-**Definición de Hecho (DoD) Sprint 2:** Panel de Creator Info con datos reales de TikTok; biblioteca de videos con persistencia en IndexedDB, tarjetas arrastrables, importación CSV y pruebas pasando.
+**Definición de Hecho (DoD) Sprint 2:** Panel de Creator Info con datos reales de TikTok; biblioteca de videos con persistencia en IndexedDB, tarjetas arrastrables, selección múltiple (casillas y "Seleccionar todos"), importación CSV y pruebas pasando.
 
 ---
 
@@ -132,7 +136,7 @@
 
 **Goal:** Seleccionar días y horas en calendario semanal/mensual/Hoy.
 
-**Duración:** 1 semana · **Puntos:** 8 (US-08, US-09)
+**Duración:** 1 semana · **Puntos:** 10 (US-08, US-09, US-18)
 
 #### Requerimientos / Historias de usuario
 
@@ -140,6 +144,7 @@
 |----|---------------------|-------------------------|
 | US-08 | Como usuario, quiero ver un calendario semanal con días en columnas y horas en filas (08:00 a 22:00). | Grilla 7×15; cada celda es un slot día-hora. |
 | US-09 | Como usuario, quiero seleccionar varias horas por día y una hora personalizada. | Chips predefinidos + hora personalizada libre. |
+| US-18 | Como usuario, quiero que al soltar o hacer clic en una fecha/hora se programen todos los videos seleccionados en ese mismo slot. | `schedulePosts(ids, publishAt)` crea una publicación por video con idéntico `publishAt`; Mes, Semana y Hoy usan la misma resolución de selección. |
 
 #### Tareas técnicas
 
@@ -152,7 +157,8 @@
 | T-3.5 | `TimeSlotPicker.tsx` y `CalendarDropZone.tsx`: chips predefinidos, hora personalizada y zonas de soltar | 1 |
 | T-3.6 | Hook `useCalendarSelection.ts` | 1 |
 | T-3.7 | Pruebas unitarias de `dateUtils` y `CalendarView` (`CalendarView.test.tsx`) | 1.5 |
-| **Total Sprint 3** | | **11 horas** |
+| T-3.8 | `schedulePosts` en `store.tsx` + integración en `CalendarView`, `WeekView` y `DayView`: clic y drop programan todos los videos seleccionados en el mismo slot; corrección de props en `MonthView` | 1.5 |
+| **Total Sprint 3** | | **12.5 horas** |
 
 #### Mejora: Vista Mes rediseñada con despliegue de horas por día (hover, clic y drag & drop)
 La vista Mes renderiza todos los días del mes actual en tarjetas individuales (`LUN`–`DOM`, `01`–`31`) con navegación entre meses, salto rápido a hoy, estado de conexión con TikTok y contador de publicaciones por día. Al pasar el cursor, hacer clic o arrastrar un video sobre un día se despliega un popover flotante con las horas para programar el video en una hora específica usando formato local (`yyyy-MM-dd'T'HH:00`).
@@ -162,6 +168,7 @@ La vista Mes renderiza todos los días del mes actual en tarjetas individuales (
 - **Popover de horas simplificado:** solo 4 franjas horarias (08:00, 09:00, 10:00, 11:00) en columna vertical, sin textos de cabecera ("fecha · Horas" / "Elige video"), y el marco se ajusta al contenido (`min-w-fit`).
 - **Drag & Drop basado en mouse** (no HTML5 nativo): `VideoDraggable` usa `onMouseDown` + listener global de `mouseup` para ser robusto con elementos `<video>`; `CalendarDropZone` solo gestiona feedback visual; el `mouseup` global en `CalendarView` procesa el drop usando el último `dropTargetSlot`.
 - **Promoción de pendientes:** `promotePendingFile(id)` en el store mueve un archivo de "Lista para subir" a "Videos Disponibles" (IndexedDB + estado) y lo selecciona automáticamente, para poder arrastrarlo al calendario.
+- **Programación múltiple por slot:** `resolveVideoIdsForSchedule(selectedVideoIds, draggedVideoId)` usa todos los videos marcados al hacer clic o soltar en una hora; si se arrastra un video fuera de la selección se programa solo ese. Cada video genera su propio `ScheduledPost` con el mismo `publishAt` (`yyyy-MM-ddTHH:00`).
 
 #### KPIs
 
@@ -190,8 +197,10 @@ La vista Mes renderiza todos los días del mes actual en tarjetas individuales (
 | UT-3.3 | `postsBySlot` | Slots repetidos | Objeto con claves de slot y arrays de ids |
 | UT-3.4 | `CalendarView` popover de horas | Hover sobre un día y clic en `14:00` | Despliega horas y programa el video en esa hora |
 | UT-3.5 | `CalendarView` cambio de vista | Toggle Semana / Mes / Hoy | Alterna entre `WeekView`, `MonthView` y `DayView` |
+| UT-3.6 | `MultiSelectSchedule.test.tsx` | Clic en una hora con los 3 videos marcados | Se crean 3 posts con el mismo ISO `YYYY-MM-DDTHH:00` |
+| UT-3.7 | `MultiSelectSchedule.test.tsx` | Arrastre de un video seleccionado a vista Semana | Los 3 videos se programan en el slot 08:00; al desmarcar uno se programan solo los 2 restantes |
 
-**Definición de Hecho (DoD) Sprint 3:** Calendario semana/mes/Hoy renderizados, celdas clickeables, pruebas de dateUtils pasando.
+**Definición de Hecho (DoD) Sprint 3:** Calendario semana/mes/Hoy renderizados, celdas clickeables, programación conjunta de los videos seleccionados en un mismo slot y pruebas de dateUtils pasando.
 
 ---
 
@@ -274,7 +283,8 @@ La vista Mes renderiza todos los días del mes actual en tarjetas individuales (
 | T-5.8 | Suite de auditoría: pruebas de stress, resiliencia y consistencia con datos de prueba sintéticos (`src/test/audit/`: `consistency.test.ts`, `stress.test.ts`, `resilience.test.ts`, `testData.ts`) | 2 |
 | T-5.9 | `OccupiedSlotsView.tsx`: vista que lista slots ocupados (día + hora) agrupando publicaciones, con estados y acciones por publicación | 1 |
 | T-5.10 | Pestaña "Slots ocupados" en `Header.tsx` y `App.tsx` (QuickDock + vistas) | 0.5 |
-| **Total Sprint 5** | | **12 horas** |
+| T-5.11 | `MultiSelectSchedule.test.tsx`: suite de integración de selección múltiple y programación conjunta (4 pruebas) | 1 |
+| **Total Sprint 5** | | **13 horas** |
 
 #### KPIs
 
@@ -296,8 +306,9 @@ La vista Mes renderiza todos los días del mes actual en tarjetas individuales (
 | AT-5.1 | Auditoría | Consistencia store ↔ IndexedDB ↔ localStorage | 50 videos, eliminación, archivo 50 MB, writes concurrentes | `consistency.test.ts` — 5/5 pasando |
 | AT-5.2 | Auditoría | Stress: volumen alto y concurrencia | 500/200/1000 registros, mezcla ops, archivo 50 MB no bloqueante | `stress.test.ts` — 5/5 pasando |
 | AT-5.3 | Auditoría | Resiliencia: fallos y recuperación | IndexedDB no disponible, error al abrir, buffer corrupto, store vacío | `resilience.test.ts` — 6/6 pasando |
+| IT-5.3 | Integración | Selección múltiple + programación conjunta | "Seleccionar todos" y clic/drop en un slot | `MultiSelectSchedule.test.tsx` — 4/4 pasando |
 
-**Definición de Hecho (DoD) Sprint 5:** Tests pasando, suite de auditoría (stress/resiliencia/consistencia) en verde, QA aprobada, documentación actualizada, build exitoso, aviso de restricción privada visible, vista Slots Ocupados integrada.
+**Definición de Hecho (DoD) Sprint 5:** Tests pasando (49 pruebas frontend en 12 archivos Vitest), suite de auditoría (stress/resiliencia/consistencia) en verde, QA aprobada, documentación actualizada, build exitoso, aviso de restricción privada visible, vista Slots Ocupados integrada.
 
 ---
 
@@ -360,7 +371,7 @@ npm run preview
 Backend:
 ```bash
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn server.main:app --reload --port 8000
+.venv/bin/python -m uvicorn server.main:app --reload --port 8001
 .venv/bin/python -m pytest tests/ -q
 ```
 
@@ -386,12 +397,14 @@ Backend:
 | Sprint | Enfoque | Estado | Pruebas | Build |
 |--------|---------|--------|---------|-------|
 | Sprint 1 | Autenticación TikTok + backend base | ✅ Completado | 13 backend + 3 frontend | ✅ |
-| Sprint 2 | Creator Info + biblioteca de videos + persistencia | ✅ Completado | 21 backend + 7 frontend | ✅ |
-| Sprint 3 | Calendario semana/mes/Hoy + popover de horas | ✅ Completado | 21 backend + 14 frontend | ✅ |
+| Sprint 2 | Creator Info + biblioteca de videos + persistencia + selección múltiple | ✅ Completado | 21 backend + 8 frontend | ✅ |
+| Sprint 3 | Calendario semana/mes/Hoy + popover de horas + programación conjunta | ✅ Completado | 21 backend + 16 frontend | ✅ |
 | Sprint 4 | Asignación y publicación en TikTok | ✅ Completado | 28 backend + 14 frontend | ✅ |
-| Sprint 5 | Calidad, rediseño UI, release, documentación y auditoría | ✅ Completado | 35 backend + 41 frontend | ✅ |
+| Sprint 5 | Calidad, rediseño UI, release, documentación y auditoría | ✅ Completado | 35 backend + 49 frontend | ✅ |
 
-**Total:** 5/5 sprints completados · 35 pruebas backend · 41 pruebas frontend (11 archivos Vitest) · 0 errores en resiliencia/consistencia/stress
+**Total:** 5/5 sprints completados · 35 pruebas backend · 49 pruebas frontend (12 archivos Vitest) · 0 errores en resiliencia/consistencia/stress
+
+> **Actualización v2.1:** el rediseño de la sección INSUMOS (Sprint 2), la selección múltiple y la programación de todos los videos marcados en un mismo slot (Sprint 3) quedan documentados en US-17/US-18, T-2.10/T-3.8 y la suite `MultiSelectSchedule.test.tsx` (UT-2.6, UT-3.6, UT-3.7, IT-5.3).
 
 ---
 

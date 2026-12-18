@@ -75,13 +75,13 @@ npm run preview
 # Pruebas unitarias del frontend (authStore)
 npm test
 
-# Backend (terminal aparte, puerto 8000; Vite hace proxy de /api)
-python3 -m uvicorn server.main:app --reload --port 8000
+# Backend (terminal aparte, puerto 8001; Vite hace proxy de /api)
+python3 -m uvicorn server.main:app --reload --port 8001
 
 # Pruebas unitarias del backend (OAuth y endpoints)
 npm run test:backend
 
-# Pruebas de resiliencia, consistencia y stress (backend en localhost:8000)
+# Pruebas de resiliencia, consistencia y stress (backend en localhost:8001)
 python3 /tmp/opencode_logs/test_resiliencia_consistencia_stress.py
 
 # Regenerar los PDF (se ejecuta desde la raíz del proyecto)

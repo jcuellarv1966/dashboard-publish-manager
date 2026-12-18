@@ -16,7 +16,7 @@
 | 4 | Build sin errores de consola | ☐ | `npm run build` limpio |
 | 5 | No hay secretos en `dist/` | ☐ | `grep -r "TIKTOK_CLIENT_SECRET" dist/` vacío |
 | 6 | `.env` no está versionado | ☐ | `.env` en `.gitignore` |
-| 7 | Endpoints responden correctamente | ☐ | `curl http://localhost:8000/api/health` |
+| 7 | Endpoints responden correctamente | ☐ | `curl http://localhost:8001/api/health` |
 
 ---
 
@@ -40,7 +40,7 @@
 | 2 | Producto Content Posting API añadido | ☐ | |
 | 3 | Direct Post activado | ☐ | |
 | 4 | Scope `video.publish` solicitado | ☐ | |
-| 5 | Redirect URI configurado | ☐ | `http://localhost:8000/api/auth/callback` |
+| 5 | Redirect URI configurado | ☐ | `http://localhost:8001/api/auth/callback` |
 | 6 | Dominio verificado (si PULL_FROM_URL) | ☐ | O usar FILE_UPLOAD por defecto |
 | 7 | Credenciales en `.env` (no versionado) | ☐ | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` |
 
@@ -73,11 +73,11 @@ npm run build
 npm run preview
 
 # 4. Iniciar backend
-python3 -m uvicorn server.main:app --reload --port 8000
+python3 -m uvicorn server.main:app --reload --port 8001
 
 # 5. Verificar endpoints
-curl http://localhost:8000/api/health
-curl http://localhost:8000/api/auth/status
+curl http://localhost:8001/api/health
+curl http://localhost:8001/api/auth/status
 ```
 
 ---

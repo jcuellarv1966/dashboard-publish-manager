@@ -532,7 +532,7 @@ def generar_pdf(md_path, out_path):
 <tr><td class="subtitulo-portada">{primera_linea}</td></tr>
 <tr><td style="height: 8mm;"></td></tr>
 <tr><td class="meta-portada">Tec Data · Stack React + Vite + Tailwind CSS · Backend FastAPI</td></tr>
-<tr><td class="meta-portada">Versión 2.0 · 17 de diciembre de 2026</td></tr>
+<tr><td class="meta-portada">Versión 2.1 · 18 de diciembre de 2026</td></tr>
 </table>
 
 <div style="page-break-before: always; height: 0;"></div>

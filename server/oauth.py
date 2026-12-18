@@ -67,7 +67,7 @@ def client_secret() -> str:
 
 def redirect_uri() -> str:
     return os.getenv(
-        "TIKTOK_REDIRECT_URI", "http://localhost:8000/api/auth/callback"
+        "TIKTOK_REDIRECT_URI", "http://localhost:8001/api/auth/callback"
     )
 
 

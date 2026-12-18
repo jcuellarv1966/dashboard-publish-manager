@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { X } from 'lucide-react'
+import { resolveVideoIdsForSchedule, useScheduler } from '../store'
 import CalendarDropZone from './CalendarDropZone'
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
@@ -9,8 +10,8 @@ interface DayViewProps {
   day: Date
   videos: { id: string; name: string }[]
   postsBySlot: Record<string, string[]>
-  selectedVideoId: string | null
-  schedulePost: (videoId: string, publishAt: string) => void
+  selectedVideoIds: string[]
+  schedulePosts: (videoIds: string[], publishAt: string) => void
   onRemovePost?: (id: string) => void
   postVideoMap?: Record<string, string>
 }
@@ -23,18 +24,21 @@ export default function DayView({
   day,
   videos,
   postsBySlot,
-  selectedVideoId,
-  schedulePost,
+  selectedVideoIds,
+  schedulePosts,
   onRemovePost,
   postVideoMap = {},
 }: DayViewProps) {
+  const { draggedVideoId } = useScheduler()
   const dayKey = format(day, 'yyyy-MM-dd')
   const dayLabel = format(day, "EEEE d 'de' MMMM", { locale: es })
+  const canSchedule = draggedVideoId !== null || selectedVideoIds.length > 0
 
   const handleHourClick = (hour: number) => {
-    if (!selectedVideoId) return
+    const targetVideoIds = resolveVideoIdsForSchedule(selectedVideoIds, draggedVideoId)
+    if (targetVideoIds.length === 0) return
     const iso = `${dayKey}T${String(hour).padStart(2, '0')}:00`
-    schedulePost(selectedVideoId, iso)
+    schedulePosts(targetVideoIds, iso)
   }
 
   return (
@@ -44,7 +48,11 @@ export default function DayView({
           {dayLabel}
         </h2>
         <span className="text-[11px] font-medium text-slate-500">
-          {selectedVideoId ? 'Haz clic en una hora o arrastra un video' : 'Arrastra o selecciona un video para programar'}
+          {canSchedule
+            ? selectedVideoIds.length > 1
+              ? `${selectedVideoIds.length} videos seleccionados · haz clic en una hora`
+              : 'Haz clic en una hora o arrastra un video'
+            : 'Arrastra o selecciona un video para programar'}
         </span>
       </div>
 
@@ -62,7 +70,7 @@ export default function DayView({
               <div
                 onClick={() => handleHourClick(hour)}
                 className={`flex items-center justify-between gap-3 px-4 py-2.5 min-h-[46px] ${
-                  selectedVideoId ? 'cursor-pointer' : 'cursor-default'
+                  canSchedule ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
                 <div className="flex items-center gap-3 shrink-0">

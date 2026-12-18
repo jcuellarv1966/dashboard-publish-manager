@@ -74,7 +74,7 @@ Debe pedirse al usuario que se vuelva a conectar cuando:
 |----------|---------|-------------|
 | `TIKTOK_CLIENT_KEY` | — | Client Key del TikTok Developer Portal |
 | `TIKTOK_CLIENT_SECRET` | — | Client Secret del TikTok Developer Portal |
-| `TIKTOK_REDIRECT_URI` | `http://localhost:8000/api/auth/callback` | URI de redirección OAuth |
+| `TIKTOK_REDIRECT_URI` | `http://localhost:8001/api/auth/callback` | URI de redirección OAuth |
 | `TIKTOK_SCOPE` | `video.publish` | Scope solicitado |
 | `TIKTOK_REQUEST_TIMEOUT` | `10` | Timeout para llamadas a TikTok (segundos) |
 
@@ -84,16 +84,16 @@ Debe pedirse al usuario que se vuelva a conectar cuando:
 
 ```bash
 # Verificar estado del token
-curl http://localhost:8000/api/auth/status
+curl http://localhost:8001/api/auth/status
 
 # Obtener URL de autorización
-curl http://localhost:8000/api/auth/url
+curl http://localhost:8001/api/auth/url
 
 # Cerrar sesión (borra token del backend)
-curl -X POST http://localhost:8000/api/auth/logout
+curl -X POST http://localhost:8001/api/auth/logout
 
 # Health check
-curl http://localhost:8000/api/health
+curl http://localhost:8001/api/health
 ```
 
 ---

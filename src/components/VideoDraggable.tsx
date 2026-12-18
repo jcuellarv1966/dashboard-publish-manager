@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
-import { Play, Trash2, Check } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useScheduler } from '../store'
 
 interface VideoDraggableProps {
   video: { id: string; name: string; url: string; size: number; type: string }
   selected: boolean
+  checked?: boolean
   onSelect: (id: string) => void
+  onToggleCheck?: (id: string) => void
   onRemove: (id: string) => void
   className?: string
 }
@@ -13,7 +15,9 @@ interface VideoDraggableProps {
 export default function VideoDraggable({
   video,
   selected,
+  checked,
   onSelect,
+  onToggleCheck,
   onRemove,
   className = '',
 }: VideoDraggableProps) {
@@ -27,7 +31,7 @@ export default function VideoDraggable({
     setIsDragging(true)
   }
 
-  const handleGlobalMouseUp = (e: MouseEvent) => {
+  const handleGlobalMouseUp = () => {
     if (!isDragging) return
     setIsDragging(false)
     setDraggedVideo(null)
@@ -55,15 +59,21 @@ export default function VideoDraggable({
       data-testid="video-draggable-card"
       onMouseDown={handleMouseDown}
       onClick={handleClick}
-      className={`relative group cursor-grab active:cursor-grabbing rounded-xl border p-2.5 transition ${
+      className={`flex items-center gap-3.5 px-4 py-3.5 cursor-grab active:cursor-grabbing transition-colors ${
         isDragging ? 'opacity-40 ' : ''
-      }${
-        selected
-          ? 'border-[#1E3A8A] ring-2 ring-indigo-200 bg-[#EEF2FF]/50'
-          : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/70'
-      } ${className}`}
+      }${selected ? 'bg-[#EEF2FF]/40' : 'hover:bg-slate-50/70'} ${className}`}
     >
-      <div className="relative w-full aspect-video rounded-lg bg-slate-100 overflow-hidden">
+      <input
+        type="checkbox"
+        checked={checked ?? selected}
+        onChange={() => (onToggleCheck ?? onSelect)(video.id)}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={`Seleccionar ${video.name}`}
+        className="w-[18px] h-[18px] rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A] shrink-0 cursor-pointer"
+      />
+
+      <div className="w-16 h-16 sm:w-[76px] sm:h-[76px] shrink-0 rounded-lg bg-slate-100 overflow-hidden">
         <video
           src={video.url}
           className="w-full h-full object-cover pointer-events-none"
@@ -71,33 +81,27 @@ export default function VideoDraggable({
           playsInline
           preload="metadata"
         />
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/15 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-          <Play className="w-6 h-6 text-white drop-shadow" />
-        </div>
-        {selected && (
-          <span className="absolute top-1.5 right-1.5 flex items-center gap-1 bg-[#1E3A8A] text-white text-[10px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
-            <Check className="w-3 h-3" /> Seleccionado
-          </span>
-        )}
       </div>
-      <div className="mt-2 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-slate-800 truncate">
-            {video.name}
-          </p>
-          <p className="text-[11px] text-slate-500">
-            {(video.size / 1024 / 1024).toFixed(2)} MB
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleRemove}
-          title="Eliminar video"
-          className="text-slate-400 hover:text-red-600 shrink-0 transition"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold text-slate-800 truncate" title={video.name}>
+          {video.name}
+        </p>
+        <p className="text-[13px] text-slate-500 mt-0.5">
+          {(video.size / 1024 / 1024).toFixed(1)} MB · id {video.id.slice(0, 8)}
+        </p>
       </div>
+
+      <button
+        type="button"
+        onClick={handleRemove}
+        onMouseDown={(e) => e.stopPropagation()}
+        title="Eliminar video"
+        aria-label={`Eliminar ${video.name}`}
+        className="text-slate-400 hover:text-red-600 shrink-0 p-1 transition"
+      >
+        <Trash2 className="w-5 h-5" />
+      </button>
     </div>
   )
 }
