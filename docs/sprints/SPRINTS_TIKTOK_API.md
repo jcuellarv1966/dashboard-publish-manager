@@ -43,13 +43,17 @@
 | T-1.1 | Proyecto Vite + React + TS + Tailwind, proxy `/api`, `.env.example` | 1 |
 | T-1.2 | Estructura de carpetas (`src/`, `server/`) | 0.5 |
 | T-1.3 | `server/oauth.py`: URL de autorización, callback, intercambio code→token, refresh | 2 |
-| T-1.4 | Endpoints `GET /api/auth/url`, `GET /api/auth/callback`, `GET /api/auth/status` | 1.5 |
+| T-1.4 | Endpoints `GET /api/auth/url`, `GET /api/auth/callback`, `GET /api/auth/status`, `POST /api/auth/logout`, `GET /api/health` | 1.5 |
 | T-1.5 | `authStore.ts` (Zustand): access token, open_id, scopes, estado de conexión | 1 |
 | T-1.6 | `TikTokAuth.tsx`: botón conectar, estado de sesión, desconectar | 1.5 |
 | T-1.7 | `Header.tsx`: logo, menú, estado de autenticación TikTok | 1 |
 | T-1.8 | `App.tsx`: layout Header fijo + área de contenido SPA | 1 |
 | T-1.9 | Pruebas unitarias de auth store y endpoints | 1 |
-| **Total Sprint 1** | | **10.5 horas** |
+| T-1.10 | Schemas Pydantic para validación de respuestas (`server/schemas.py`) | 0.5 |
+| T-1.11 | Manejadores globales de excepción (`server/exceptions.py`) | 0.5 |
+| T-1.12 | Persistencia opcional en JSON (`server/storage.py`) | 0.5 |
+| T-1.13 | Pruebas de resiliencia, consistencia y stress contra backend | 1 |
+| **Total Sprint 1** | | **12 horas** |
 
 #### KPIs
 
@@ -137,14 +141,18 @@
 
 | Tarea | Descripción | Horas estimadas |
 |-------|-------------|-----------------|
-| T-3.1 | Utilidades de fecha en `lib/dates.ts` (getWeekDays, formatHour, getHourKey, isSameDayDate) | 1.5 |
+| T-3.1 | Utilidades de fecha en `lib/dates.ts` (getWeekDays, formatHour, getHourKey, isSameDayDate, **getMonthDays, isCurrentMonthDay, formatMonthYear**) | 1.5 |
 | T-3.2 | `WeekView.tsx`: grilla días × horas, celdas clickeables | 2 |
-| T-3.3 | `MonthView.tsx`: grilla mensual, marcos cuadrados 44×44 px | 1.5 |
+| T-3.3 | `MonthView.tsx`: grilla mensual completa (todos los días del mes), navegación anterior/siguiente, indicador de publicaciones por día | 1.5 |
 | T-3.4 | `DayView.tsx`: vista Hoy como agenda del día | 1.5 |
 | T-3.5 | `TimeSlotPicker.tsx`: chips predefinidos + hora personalizada | 1 |
 | T-3.6 | Hook `useCalendarSelection.ts` | 1 |
 | T-3.7 | Pruebas unitarias de dateUtils | 1 |
 | **Total Sprint 3** | | **9.5 horas** |
+
+#### Fix: Vista Mes muestra todas las fechas del mes completo
+La vista Mes ahora renderiza todos los días del mes actual (incluyendo días del mes anterior/siguiente para completar la cuadrícula de 7 columnas), con navegación entre meses (⬅️ / ➡️), encabezado con nombre del mes y año, y un indicador azul con contador en días que tienen publicaciones programadas. Los días fuera del mes actual se muestran desvanecidos.
+
 
 #### KPIs
 

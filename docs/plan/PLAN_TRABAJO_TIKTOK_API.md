@@ -159,9 +159,11 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 
 | Método | Ruta | Función |
 |--------|------|---------|
-| `GET` | `/api/auth/url` | URL de autorización TikTok (Login Kit, scope `video.publish`) |
-| `GET` | `/api/auth/callback` | Callback OAuth: intercambia code por access token |
-| `GET` | `/api/auth/status` | Estado de token: válido, expiración, scopes |
+| `GET` | `/api/health` | Health check del servicio (`{"status": "ok"}`) |
+| `GET` | `/api/auth/url` | URL de autorización TikTok (Login Kit, scope `video.publish`) con PKCE |
+| `GET` | `/api/auth/callback` | Callback OAuth: valida state, intercambia code por token, redirige a la SPA |
+| `GET` | `/api/auth/status` | Estado de token: válido, expiración, scopes (sin exponer el token) |
+| `POST` | `/api/auth/logout` | Borra el token del backend y cierra sesión |
 | `GET` | `/api/creator-info` | Llama `creator_info/query` de TikTok; devuelve opciones de privacidad/interacción |
 | `GET` | `/api/videos` | Videos locales subidos |
 | `POST` | `/api/videos` | Subir video (multipart; validar MP4/H.264) |
@@ -172,14 +174,28 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 | `POST` | `/api/schedule/status` | Consultar `status/fetch` con publish_id(s) |
 | `DELETE` | `/api/schedule/{id}` | Cancelar / marcar como fallido localmente (TikTok no permite borrar programados vía API directa) |
 
+### Resiliencia y manejo de errores
+- Manejadores globales de excepción en FastAPI: `OAuthError` → HTTP 400; cualquier error no capturado → HTTP 500 con `{"detail": "Error interno del servidor"}`.
+- Validación de respuestas con modelos Pydantic (`HealthResponse`, `AuthUrlResponse`, `AuthStatusResponse`, `LogoutResponse`).
+- Documentación automática disponible en `/docs` y esquema OpenAPI en `/openapi.json`.
+
 ---
 
 ## 7. Refactor de archivos Python
 
-1. `server/tiktok_api.py`: funciones para OAuth, `creator_info/query`, `video/init`, `send video file` (PUT con Content-Range), `status/fetch`.
-2. `server/oauth.py`: flujo Login Kit, intercambio de code por token, refresh de token.
-3. `server/storage.py`: videos locales + índice de posts programados (sin SQL).
-4. `scripts/register_app.py`: checklist para registrar app en TikTok Developer Portal y activar Content Posting API + Direct Post.
+1. `server/main.py`: aplicación FastAPI, CORS, endpoints `/api/*`, `response_model` con schemas Pydantic, registro de manejadores globales de excepción.
+2. `server/oauth.py`: flujo Login Kit (authorize, callback, refresh, estado del token), PKCE S256, `TIMEOUT` configurable vía `TIKTOK_REQUEST_TIMEOUT`, persistencia opcional en JSON.
+3. `server/schemas.py`: modelos Pydantic para validación de respuestas (`HealthResponse`, `AuthUrlResponse`, `AuthStatusResponse`, `LogoutResponse`, `OAuthErrorDetail`).
+4. `server/exceptions.py`: manejadores globales de excepción (`OAuthError` → 400, `Exception` → 500).
+5. `server/storage.py`: capa de persistencia opcional en JSON (`OAUTH_STORAGE_TYPE=json`) para sobrevivir reinicios del servidor; escritura atómica.
+6. `scripts/register_app.py`: checklist para registrar app en TikTok Developer Portal y activar Content Posting API + Direct Post.
+
+### Variables de entorno adicionales
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `TIKTOK_REQUEST_TIMEOUT` | `10` | Segundos de espera para llamadas a TikTok OAuth |
+| `OAUTH_STORAGE_TYPE` | `memory` | `memory` (volátil) o `json` (persistente en disco) |
+| `OAUTH_STORAGE_PATH` | `.oauth_storage.json` | Ruta del archivo de persistencia JSON |
 
 ---
 
@@ -280,6 +296,10 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 | E2E | Playwright | Conectar TikTok (mock), subir video, crear slot, publicar, consultar estado |
 | Manual | TikTok Developer Portal | Verificación real de publicación (modo privado hasta auditoría) |
 | Seguridad | Escaneo bundle | Ningún token en `dist/` ni archivos versionados |
+| Resiliencia | Scripts Python (localhost:8000) | Endpoints con params inválidos/faltantes, métodos incorrectos, rutas inexistentes, inyección SQL |
+| Consistencia | Scripts Python (localhost:8000) | State single-use, sin secretos expuestos, seconds_remaining ≥ 0, logout sin token |
+| Stress | Scripts Python (localhost:8000) | Carga concurrente (20-30 hilos), sostenido 5s (~2,100 rps), 0 errores |
+
 
 ---
 

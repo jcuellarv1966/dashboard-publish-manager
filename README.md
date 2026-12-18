@@ -41,10 +41,23 @@ Endpoints disponibles:
 
 | Método | Ruta | Función |
 |--------|------|---------|
-| GET | `/api/auth/url` | URL de autorización TikTok (scope `video.publish`) |
+| GET | `/api/health` | Health check del servicio (`{"status": "ok"}`) |
+| GET | `/api/auth/url` | URL de autorización TikTok (scope `video.publish`) con PKCE S256 |
 | GET | `/api/auth/callback` | Intercambia `code` por token y vuelve a la SPA |
 | GET | `/api/auth/status` | Estado del token sin exponer secretos |
 | POST | `/api/auth/logout` | Borra el token del backend |
+
+### Resiliencia y manejo de errores
+- Manejadores globales de excepción: errores de OAuth → HTTP 400; errores no capturados → HTTP 500 con `{"detail": "Error interno del servidor"}`.
+- Validación de respuestas con modelos Pydantic.
+- Documentación automática en `/docs` y esquema OpenAPI en `/openapi.json`.
+
+### Variables de entorno adicionales (`.env`)
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `TIKTOK_REQUEST_TIMEOUT` | `10` | Segundos de espera para llamadas a TikTok OAuth |
+| `OAUTH_STORAGE_TYPE` | `memory` | `memory` (volátil) o `json` (persistente en disco) |
+| `OAUTH_STORAGE_PATH` | `.oauth_storage.json` | Ruta del archivo de persistencia JSON |
 
 ## Comandos
 
@@ -67,6 +80,9 @@ python3 -m uvicorn server.main:app --reload --port 8000
 
 # Pruebas unitarias del backend (OAuth y endpoints)
 npm run test:backend
+
+# Pruebas de resiliencia, consistencia y stress (backend en localhost:8000)
+python3 /tmp/opencode_logs/test_resiliencia_consistencia_stress.py
 
 # Regenerar los PDF (se ejecuta desde la raíz del proyecto)
 python3 scripts/generar_pdfs_final.py
@@ -100,3 +116,7 @@ python3 scripts/generar_pdfs_final.py docs/sprints/SPRINTS_TIKTOK_API.md
 | T-1.7 | Hecha | `Header.tsx` con estado de autenticación y badge de scope |
 | T-1.8 | Hecha | `App.tsx`: Header fijo + área de contenido SPA |
 | T-1.9 | Hecha | 11 pruebas backend + 3 pruebas frontend (`npm run test:backend`, `npm test`) |
+| T-1.10 | Hecha | `server/schemas.py`: modelos Pydantic para validación de respuestas |
+| T-1.11 | Hecha | `server/exceptions.py`: manejadores globales de excepción (400/500) |
+| T-1.12 | Hecha | `server/storage.py`: persistencia opcional en JSON (`OAUTH_STORAGE_TYPE=json`) |
+| T-1.13 | Hecha | Pruebas de resiliencia, consistencia y stress (0 errores, ~2,100 rps) |
