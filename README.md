@@ -11,7 +11,8 @@ Stack: React + Vite + Tailwind CSS (frontend) y FastAPI (backend).
 ├── docs/
 │   ├── plan/                     Plan de trabajo (.md, .pdf) y borrador HTML original
 │   ├── sprints/                  Ciclo de sprints (.md, .pdf)
-│   └── analisis/                 Validación de alineación con TikTok API
+│   ├── analisis/                 Validación de alineación con TikTok API
+│   └── capturas/                 Diapositivas del tutorial (PNG) + índice de trazabilidad
 ├── scripts/
 │   ├── generar_pdfs_final.py     Generador vigente de los PDF (markdown → xhtml2pdf)
 │   └── historico/                Versiones anteriores del generador (solo referencia)
