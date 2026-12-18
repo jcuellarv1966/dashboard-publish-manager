@@ -1,0 +1,327 @@
+# Plan de Trabajo — App de Programación para TikTok (Content Posting API)
+
+**Versión:** 2.0 · **Fecha:** 17 de diciembre de 2026  
+**Plataforma:** TikTok (Content Posting API — Direct Post)  
+**Stack:** React + Vite + Tailwind CSS · Backend FastAPI · Graph API de TikTok v2  
+**Página/Cuenta:** Perfil de TikTok del usuario autorizado (video.publish scope)
+
+---
+
+## 1. Objetivo
+
+Reemplazar el flujo manual de publicación en TikTok por una **SPA** donde el usuario:
+
+1. Autoriza la app mediante **TikTok Login Kit** (scope `video.publish`).
+2. Sube uno o varios videos (MP4, H.264, requisitos de TikTok).
+3. Consulta la **información del creador** (Query Creator Info) para mostrar privacidad y opciones de interacción disponibles.
+4. Selecciona días y horas en un calendario semanal/mensual.
+5. Asigna video(s) y caption a cada horario, con nivel de privacidad y configuración de duet/comment/stitch.
+6. Publica directamente en TikTok mediante **Content Posting API** (Direct Post), sin que el usuario abra TikTok.
+7. Rastrea el estado de cada publicación (`publish_id`) hasta `PUBLISH_COMPLETE`.
+
+> Hasta que la app pase la auditoría de TikTok, cada publicación queda restringida a **visualización privada** (solo visible para la cuenta propietaria).
+
+---
+
+## 2. Prerrequisitos (TikTok Developer Portal)
+
+| Requisito | Descripción |
+|-----------|-------------|
+| App registrada | App creada en [TikTok Developer Portal](https://developers.tiktok.com/) |
+| Content Posting API | Producto añadido a la app; **Direct Post** activado |
+| Scope `video.publish` | Solicitado para la app; usuario debe autorizarlo |
+| Access token | Token de usuario válido + open ID (vía Login Kit) |
+| Dominio verificado | Si se usa `PULL_FROM_URL`, el dominio/URL prefix debe estar verificado |
+| Auditoría pendiente | Todas las publicaciones son privadas hasta aprobar la auditoría |
+
+---
+
+## 3. Arquitectura
+
+```
+Navegador (React/Vite/Tailwind)
+    │ fetch /api/*
+    ▼
+Vite dev server ──proxy /api──▶ FastAPI (Python)
+                                  │
+                                  ├─ tiktok_api.py   (Query Creator Info,
+                                  │                  Post Video Init,
+                                  │                  Send Video File,
+                                  │                  Fetch Post Status,
+                                  │                  OAuth / token management)
+                                  ├─ .env (CLIENT_KEY, CLIENT_SECRET, REDIRECT_URI)
+                                  └─ TikTok Content Posting API v2
+```
+
+### Flujo de publicación por video
+
+1. **OAuth:** Usuario autoriza `video.publish` → access token + open ID.
+2. **Query Creator Info:** `POST /v2/post/publish/creator_info/query/` → obtiene opciones de privacidad, duet, comment, stitch, duración máxima.
+3. **Inicializar post:** `POST /v2/post/publish/video/init/` con `post_info` (título/caption, privacidad, duet, comment, stitch, cover timestamp) y `source_info` (FILE_UPLOAD o PULL_FROM_URL).
+4. **Subir archivo (si FILE_UPLOAD):** `PUT` al `upload_url` con `Content-Range` headers (chunks de hasta 64 MB en un solo envío).
+5. **Consultar estado:** `POST /v2/post/publish/status/fetch/` con `publish_id` hasta `PUBLISH_COMPLETE`.
+
+---
+
+## 4. Modelo de datos
+
+```ts
+type TikTokUser = {
+  open_id: string;
+  username: string;
+  nickname: string;
+  avatar_url: string;
+  access_token: string;   // nunca al cliente; solo backend
+  scopes: string[];       // incluye 'video.publish'
+};
+
+type CreatorInfo = {
+  privacy_level_options: string[]; // ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"]
+  comment_disabled: boolean;
+  duet_disabled: boolean;
+  stitch_disabled: boolean;
+  max_video_post_duration_sec: number;
+};
+
+type VideoAsset = {
+  id: string;
+  name: string;
+  size: number;
+  type: string;           // video/mp4
+  previewUrl: string;
+  meetsTiktokReqs: boolean; // H.264, MP4, dentro de límites
+};
+
+type ScheduledPost = {
+  id: string;             // local id
+  videoId: string;
+  publishAt: string;      // ISO string (fecha + hora)
+  caption: string;
+  privacyLevel: string;   // de privacy_level_options
+  disableDuet: boolean;
+  disableComment: boolean;
+  disableStitch: boolean;
+  videoCoverTimestampMs: number;
+  publishId?: string;     // TikTok publish_id tras init
+  uploadUrl?: string;     // si FILE_UPLOAD
+  status: 'pending' | 'uploading' | 'processing' | 'published' | 'failed' | 'private';
+  error?: string;
+};
+```
+
+Un **slot = una publicación real en TikTok**. Mismo video en 3 slots = 3 publicaciones con `publish_id` distintos.
+
+---
+
+## 5. Estructura de carpetas
+
+```
+src/
+  App.tsx, main.tsx, index.css
+  components/
+    Header.tsx
+    TikTokAuth.tsx          # OAuth login, token estado
+    CreatorInfoPanel.tsx    # Query Creator Info resultados
+    VideoUploader.tsx       # drag & drop, validación MP4/H.264
+    VideoList.tsx
+    calendar/
+      CalendarToolbar.tsx   # Semana / Mes / Hoy
+      WeekView.tsx
+      MonthView.tsx
+      DayView.tsx           # agenda del día
+      TimeSlotPicker.tsx
+    SlotAssignment.tsx      # video + caption + privacidad + duet/comment/stitch
+    ScheduleReview.tsx      # resumen + botón publicar
+    PublishProgress.tsx     # estado por publish_id
+  store/
+    scheduleStore.ts        # Zustand: user, videos, scheduledPosts
+    authStore.ts            # access token, open_id
+  lib/
+    api.ts                  # cliente /api/*
+    dates.ts                # date-fns
+    tiktok.ts               # mapeo a endpoints de TikTok API
+    types.ts
+server/
+  main.py                   # FastAPI: endpoints /api/*
+  tiktok_api.py             # lógica TikTok Content Posting API
+  oauth.py                  # Login Kit: authorize, callback, token refresh
+  storage.py                # videos locales + registro de posts
+scripts/
+  register_app.py           # guía para registrar app en TikTok Developer Portal
+```
+
+Dependencias frontend: `react`, `react-dom`, `vite`, `typescript`, `tailwindcss`, `date-fns`, `lucide-react`, `zustand`.  
+Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`, `pydantic`.
+
+---
+
+## 6. Backend — endpoints
+
+| Método | Ruta | Función |
+|--------|------|---------|
+| `GET` | `/api/auth/url` | URL de autorización TikTok (Login Kit, scope `video.publish`) |
+| `GET` | `/api/auth/callback` | Callback OAuth: intercambia code por access token |
+| `GET` | `/api/auth/status` | Estado de token: válido, expiración, scopes |
+| `GET` | `/api/creator-info` | Llama `creator_info/query` de TikTok; devuelve opciones de privacidad/interacción |
+| `GET` | `/api/videos` | Videos locales subidos |
+| `POST` | `/api/videos` | Subir video (multipart; validar MP4/H.264) |
+| `DELETE` | `/api/videos/{id}` | Borrar video local |
+| `GET` | `/api/scheduled` | Posts programados (con publish_id y status de TikTok) |
+| `POST` | `/api/schedule` | Inicializar post en TikTok (`/v2/post/publish/video/init/`); si FILE_UPLOAD, devuelve upload_url |
+| `PUT` | `/api/upload/{publish_id}` | Enviar chunks de video al `upload_url` de TikTok (proxy) |
+| `POST` | `/api/schedule/status` | Consultar `status/fetch` con publish_id(s) |
+| `DELETE` | `/api/schedule/{id}` | Cancelar / marcar como fallido localmente (TikTok no permite borrar programados vía API directa) |
+
+---
+
+## 7. Refactor de archivos Python
+
+1. `server/tiktok_api.py`: funciones para OAuth, `creator_info/query`, `video/init`, `send video file` (PUT con Content-Range), `status/fetch`.
+2. `server/oauth.py`: flujo Login Kit, intercambio de code por token, refresh de token.
+3. `server/storage.py`: videos locales + índice de posts programados (sin SQL).
+4. `scripts/register_app.py`: checklist para registrar app en TikTok Developer Portal y activar Content Posting API + Direct Post.
+
+---
+
+## 8. Interfaz (SPA)
+
+### Header
+- Logo "Tec Data" + nombre de la app.
+- Estado de autenticación TikTok: "Conectado a @usuario" o "Conectar a TikTok".
+- Badge de scope `video.publish`: OK o faltante.
+- Menú: Calendario, Videos, Programados.
+
+### Contenido (debajo del Header)
+
+1. **Autenticación TikTok** — botón "Conectar con TikTok"; redirige a Login Kit; vuelve con access token.
+2. **Información del creador** — tras conectar, llama Query Creator Info y muestra: cuenta de destino, opciones de privacidad, duet/comment/stitch disponibles, duración máxima de video.
+3. **Subir videos** — zona de arrastre o selector múltiple; valida MP4/H.264; lista con nombre, tamaño, miniatura.
+4. **Calendario** — toggle Semana / Mes / Hoy; selección de días y horas.
+5. **Asignación y revisión** — tabla `Día | Hora | Video | Caption | Privacidad | Duet | Comment | Stitch | Estado` con:
+   - select de nivel de privacidad (de `privacy_level_options`),
+   - checkboxes duet/comment/stitch (respetando `disabled` del creador),
+   - campo de timestamp de portada (cover thumbnail),
+   - botón masivo "Aplicar a todos los slots del día",
+   - resumen y botón "Programar en TikTok".
+6. **Progreso de publicación** — barra por publish_id: `pending → uploading → processing → published (private)`.
+7. **Lista de programados** — tabla con publish_id, status de TikTok, enlace al perfil (privado hasta auditoría).
+
+---
+
+## 9. Fases y estimación
+
+| Fase | Tareas | Entregable | Días |
+|------|--------|------------|------|
+| 0 · Base | Vite, TS, Tailwind, proxy `/api`, `.env.example`, README | Proyecto corriendo | 0.5 |
+| 1 · OAuth TikTok | Login Kit, intercambio de code, almacenamiento de token | Usuario conectado, token válido | 1 |
+| 2 · Creator Info | `creator_info/query`, panel de opciones de privacidad/interacción | Panel renderizado con datos reales | 1 |
+| 3 · Backend TikTok | `video/init`, `send video file`, `status/fetch`, storage | Endpoints funcionando con curl | 2 |
+| 4 · Videos | Upload MP4/H.264, lista, miniatura, borrado | Gestión de videos | 1 |
+| 5 · Calendario | Semana/Mes/Hoy, selección de días y horas | Selección interactiva | 2 |
+| 6 · Asignación | Tabla slot↔video, caption, privacidad, duet/comment/stitch | Borrador completo | 1.5 |
+| 7 · Publicación | POST video/init, PUT chunks, status polling, resultados | Flujo end-to-end TikTok | 2 |
+| 8 · Calidad | Tests, QA, responsive, docs, checklist de release | Release v1 | 1.5 |
+| **Total** | | | **~12.5 días** |
+
+---
+
+## 10. Criterios de aceptación
+
+- [ ] Usuario se autentica con TikTok y obtiene access token con scope `video.publish`.
+- [ ] Query Creator Info devuelve `privacy_level_options`, `comment_disabled`, `duet_disabled`, `stitch_disabled`, `max_video_post_duration_sec`.
+- [ ] Subir video MP4/H.264 válido; rechazar archivos que no cumplan requisitos de TikTok.
+- [ ] Crear slot: asignar video + caption + nivel de privacidad + opciones de interacción.
+- [ ] Inicializar post en TikTok: recibe `publish_id` y (si FILE_UPLOAD) `upload_url`.
+- [ ] Subir chunks de video al `upload_url` con `Content-Range` headers.
+- [ ] Consultar estado con `publish_id` hasta `PUBLISH_COMPLETE`.
+- [ ] Hasta auditoría: todas las publicaciones marcan estado `private` (solo visible al propietario).
+- [ ] Calendario distingue posts pendientes, publicados y fallidos.
+- [ ] Ningún access token se expone al frontend ni al bundle.
+- [ ] Manejo de errores: token vencido, límite de tasa, video demasiado grande, dominio no verificado.
+
+---
+
+## 11. Riesgos y mitigaciones
+
+| Riesgo | Prob. | Impacto | Mitigación |
+|--------|-------|---------|------------|
+| Token expira | Alta | Alto | Refresh token vía Login Kit; re-autenticar si falla |
+| App no aprobada por auditoría | Alta | Alto | Todas las publicaciones privadas; avisar al usuario claramente |
+| Dominio no verificado (PULL_FROM_URL) | Media | Medio | Usar FILE_UPLOAD por defecto; documentar verificación de dominio |
+| Video no cumple requisitos (H.264, MP4, tamaño) | Media | Alto | Validar antes de subir; mensajes de error claros |
+| Límite de tasa de TikTok API | Media | Medio | Backoff exponencial; caché de estados; no reintentar ciegamente |
+| Exposición de access token | Baja | Crítico | Token solo en backend; nunca en bundle ni localStorage del cliente |
+
+---
+
+## 12. Entregables finales
+
+1. Proyecto Vite + React + TS + Tailwind en `src/`.
+2. Backend FastAPI en `server/` con `.env.example` (CLIENT_KEY, CLIENT_SECRET, REDIRECT_URI — sin secretos versionados).
+3. `tiktok_api.py` y `oauth.py` compartidos por API (una sola fuente de verdad para TikTok API).
+4. Flujo OAuth completo: autorización → callback → token → refresh.
+5. Panel de Query Creator Info con opciones de privacidad e interacción.
+6. Subida de videos MP4/H.264 con validación y miniaturas.
+7. Calendario Semana/Mes/Hoy con selección de días y horas.
+8. Tabla de asignación con privacidad, duet, comment, stitch, cover timestamp.
+9. Flujo end-to-end: `video/init` → subida de chunks → `status/fetch` → `PUBLISH_COMPLETE`.
+10. Manejo de restricción de visualización privada (pre-auditoría).
+11. `README.md` con arranque, registro de app en TikTok, OAuth, endpoints.
+12. Checklist de release y guía de renovación de token.
+
+---
+
+## 13. Pruebas
+
+| Nivel | Herramienta | Alcance |
+|-------|-------------|---------|
+| Unitarias | Vitest / pytest | Fechas, OAuth flow, validación de video, mapeo a endpoints TikTok |
+| Integración | requests-mock / MSW | Endpoints `/api/auth/*`, `/api/creator-info`, `/api/schedule`, `/api/schedule/status` |
+| E2E | Playwright | Conectar TikTok (mock), subir video, crear slot, publicar, consultar estado |
+| Manual | TikTok Developer Portal | Verificación real de publicación (modo privado hasta auditoría) |
+| Seguridad | Escaneo bundle | Ningún token en `dist/` ni archivos versionados |
+
+---
+
+## 14. Definición de Hecho (DoD) global
+
+Una historia está completa cuando:
+1. Está codificada y funciona en desarrollo.
+2. Tiene al menos una prueba unitaria asociada pasando.
+3. No introduce errores en consola del navegador.
+4. Es aceptada por el Product Owner.
+
+Un Sprint está completo cuando:
+1. Todas sus historias cumplen su DoD.
+2. `npm run build` es exitoso.
+3. Se realiza prueba de flujo completo (end-to-end) manual.
+
+---
+
+## 15. Entornos y comandos
+
+```bash
+# 1. Entrar a la carpeta del proyecto
+cd /Users/jorgeeduardocuellarvelasquez/_SistemasPracticas/_tec-data-marketing-digital/dashboard-publish-tiktok
+
+# 2. Instalar dependencias
+npm install
+
+# 3. Iniciar desarrollo
+npm run dev   # http://localhost:5174
+
+# 4. Build de producción
+npm run build
+npm run preview
+```
+
+Backend:
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn server.main:app --reload --port 8000
+.venv/bin/python -m pytest tests/ -q
+```
+
+---
+
+*Documento basado en la documentación oficial de TikTok Content Posting API (developers.tiktok.com, actualizada 16 de diciembre de 2026).*

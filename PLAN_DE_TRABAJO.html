@@ -1,0 +1,295 @@
+<h1 id="plan-de-trabajo-tiktok-publisher-mvp-local">Plan de Trabajo —
+TikTok Publisher (MVP Local)</h1>
+<p><strong>Proyecto:</strong> App SPA para programar publicaciones de
+video en TikTok<br />
+<strong>Stack:</strong> React + Vite + Tailwind CSS<br />
+<strong>Tipo:</strong> Single Page Application (SPA)<br />
+<strong>Persistencia:</strong> Local (memoria del navegador, sin
+backend)</p>
+<hr />
+<h2 id="objetivo">1. Objetivo</h2>
+<p>Construir una aplicación de escritorio local que permita: - Subir uno
+o varios videos desde el equipo. - Visualizar un calendario
+semanal/mensual. - Seleccionar uno o varios días y horas para publicar
+cada video. - Publicar el mismo video varias veces en el mismo día y en
+días diferentes. - Gestionar la lista de publicaciones programadas.</p>
+<hr />
+<h2 id="arquitectura-de-la-spa">2. Arquitectura de la SPA</h2>
+<h3 id="layout-principal">Layout principal</h3>
+<ul>
+<li><strong>Header fijo superior:</strong>
+<ul>
+<li>Logo a la izquierda.</li>
+<li>Menú de navegación: Calendario, Videos, Programadas.</li>
+<li>Acceso de usuario (perfil).</li>
+</ul></li>
+<li><strong>Contenido principal debajo del Header:</strong>
+<ul>
+<li>Las vistas cambian sin recargar la página (SPA).</li>
+<li>Vista activa: Calendario / Biblioteca de Videos / Lista de
+Programadas.</li>
+</ul></li>
+</ul>
+<h3 id="navegación">Navegación</h3>
+<ul>
+<li>Cambio de pestañas mediante estado local de React.</li>
+<li>Menú desplegable en móviles.</li>
+</ul>
+<hr />
+<h2 id="stack-tecnológico-mvp">3. Stack tecnológico (MVP)</h2>
+<table>
+<colgroup>
+<col style="width: 24%" />
+<col style="width: 44%" />
+<col style="width: 32%" />
+</colgroup>
+<thead>
+<tr>
+<th>Capa</th>
+<th>Tecnología</th>
+<th>Motivo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Framework</td>
+<td>React 18 + Vite</td>
+<td>Rápido, bundler moderno, HMR</td>
+</tr>
+<tr>
+<td>Estilos</td>
+<td>Tailwind CSS</td>
+<td>Utilitario, rápido de escribir, responsive</td>
+</tr>
+<tr>
+<td>Íconos</td>
+<td>Lucide React</td>
+<td>Ligeros y limpios</td>
+</tr>
+<tr>
+<td>Fechas</td>
+<td>date-fns</td>
+<td>Manipulación de fechas y horas</td>
+</tr>
+<tr>
+<td>Estado global</td>
+<td>Zustand (custom store)</td>
+<td>Ligero, sin boilerplate excesivo</td>
+</tr>
+<tr>
+<td>Build / Despliegue local</td>
+<td>Vite</td>
+<td>Servidor de desarrollo y build estático</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>No se usa backend, base de datos ni API real de TikTok en esta fase
+MVP. Todo vive en memoria del navegador.</p>
+</blockquote>
+<hr />
+<h2 id="estructura-de-carpetas">4. Estructura de carpetas</h2>
+<pre><code>dashboard-publish-tiktok/
+├── index.html
+├── package.json
+├── vite.config.ts
+├── tailwind.config.js
+├── postcss.config.js
+├── PLAN_DE_TRABAJO.md
+├── src/
+│   ├── main.tsx
+│   ├── index.css
+│   ├── App.tsx                 &lt;-- Layout: Header fijo + vistas SPA
+│   ├── store.ts                &lt;-- Estado global (videos, publicaciones)
+│   ├── lib/dateUtils.ts
+│   └── components/
+│       ├── Header.tsx          &lt;-- Logo + menú fijo superior
+│       ├── CalendarView.tsx    &lt;-- Vista semana/mes + modal publicar
+│       ├── UploadView.tsx      &lt;-- Subida de videos y biblioteca
+│       ├── ScheduledListView.tsx  &lt;-- Lista de programadas
+│       └── PublishModal.tsx    &lt;-- Modal: elegir video, fecha y hora</code></pre>
+<hr />
+<h2 id="modelo-de-datos-en-memoria">5. Modelo de datos (en memoria)</h2>
+<h3 id="video">Video</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> Video {</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  id<span class="op">:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  name<span class="op">:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  url<span class="op">:</span> <span class="dt">string</span><span class="op">;</span>       <span class="co">// objeto URL (preview local)</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  size<span class="op">:</span> <span class="dt">number</span><span class="op">;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  type<span class="op">:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<h3 id="publicación-programada">Publicación programada</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> ScheduledPost {</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  id<span class="op">:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  videoId<span class="op">:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  publishAt<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> <span class="co">// ISO string (fecha + hora)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  status<span class="op">:</span> <span class="st">&#39;pending&#39;</span> <span class="op">|</span> <span class="st">&#39;published&#39;</span> <span class="op">|</span> <span class="st">&#39;failed&#39;</span><span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p><strong>Regla de negocio:</strong> Un mismo <code>videoId</code>
+puede aparecer en múltiples <code>ScheduledPost</code> con distintas
+fechas/horas, incluso el mismo día a horas diferentes.</p>
+<hr />
+<h2 id="fases-de-trabajo">6. Fases de trabajo</h2>
+<table>
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 36%" />
+<col style="width: 47%" />
+</colgroup>
+<thead>
+<tr>
+<th>Fase</th>
+<th>Descripción</th>
+<th>Tiempo estimado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. Setup</strong></td>
+<td>Vite + React + Tailwind, estructura de carpetas, store
+centralizado</td>
+<td>0.5 día</td>
+</tr>
+<tr>
+<td><strong>2. Header y Layout SPA</strong></td>
+<td>Header fijo con logo y menú, vistas sin recarga</td>
+<td>0.5 día</td>
+</tr>
+<tr>
+<td><strong>3. Subida de videos</strong></td>
+<td>Input múltiple <code>video/*</code>, preview, biblioteca,
+eliminar</td>
+<td>1 día</td>
+</tr>
+<tr>
+<td><strong>4. Calendario</strong></td>
+<td>Vista semanal (días × horas 08:00–22:00) y vista mensual básica</td>
+<td>1.5 días</td>
+</tr>
+<tr>
+<td><strong>5. Programación</strong></td>
+<td>Modal: elegir video + fecha + hora; múltiples slots por video</td>
+<td>1 día</td>
+</tr>
+<tr>
+<td><strong>6. Lista de programadas</strong></td>
+<td>Ver, cambiar estado (pendiente/publicado), eliminar</td>
+<td>0.5 día</td>
+</tr>
+<tr>
+<td><strong>7. Simulación TikTok</strong></td>
+<td>Botón publicar que cambia estado a “publicado” (sin API real)</td>
+<td>0.5 día</td>
+</tr>
+<tr>
+<td><strong>8. Pulido y docs</strong></td>
+<td>Responsive, estilos, README, este plan</td>
+<td>0.5 día</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Total aproximado:</strong> 6 días (tiempo parcial, una
+persona).</p>
+<hr />
+<h2 id="detalle-de-pantallas">7. Detalle de pantallas</h2>
+<h3 id="a.-calendario">A. Calendario</h3>
+<ul>
+<li>Toggle Semana / Mes.</li>
+<li>Vista semanal: grilla de días (columnas) × horas (filas 08:00 a
+22:00).</li>
+<li>Click en una celda abre el modal de programación.</li>
+<li>Cada celda muestra chips con los videos programados en esa
+hora.</li>
+<li>Colores por estado: azul = pendiente, verde = publicado, rojo =
+fallido.</li>
+</ul>
+<h3 id="b.-subida-de-videos">B. Subida de videos</h3>
+<ul>
+<li>Zona de “Seleccionar videos” (input múltiple, acepta
+<code>video/*</code>).</li>
+<li>Lista de archivos seleccionados con nombre y tamaño.</li>
+<li>Botón “Subir videos” que los agrega a la biblioteca local.</li>
+<li>Biblioteca muestra preview del video (etiqueta
+<code>&lt;video&gt;</code>), nombre, tamaño y botón eliminar.</li>
+</ul>
+<h3 id="c.-modal-de-programación">C. Modal de programación</h3>
+<ul>
+<li>Selector de video (de los subidos en la biblioteca).</li>
+<li>Selector de fecha (input <code>type="date"</code>).</li>
+<li>Selector de hora (dropdown cada 30 minutos, de 08:00 a 22:00).</li>
+<li>Resumen de la publicación.</li>
+<li>Botón “Confirmar programación”.</li>
+</ul>
+<h3 id="d.-lista-de-programadas">D. Lista de programadas</h3>
+<ul>
+<li>Filtro: Todas / Pendientes / Publicadas.</li>
+<li>Cada fila muestra: video, fecha y hora completa, estado.</li>
+<li>Botones: cambiar estado (publicar/despublicar), eliminar.</li>
+</ul>
+<hr />
+<h2 id="cómo-ejecutar-el-proyecto">8. Cómo ejecutar el proyecto</h2>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Entrar a la carpeta del proyecto</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /Users/jorgeeduardocuellarvelasquez/_SistemasPracticas/_tec-data-marketing-digital/dashboard-publish-tiktok</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Instalar dependencias</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> install</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. Iniciar servidor de desarrollo</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> run dev</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Abrir en el navegador</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># http://localhost:5173</span></span></code></pre></div>
+<h3 id="comandos-disponibles">Comandos disponibles</h3>
+<ul>
+<li><code>npm run dev</code> — servidor de desarrollo con recarga
+caliente.</li>
+<li><code>npm run build</code> — build de producción estático.</li>
+<li><code>npm run preview</code> — previsualizar el build de producción
+localmente.</li>
+</ul>
+<hr />
+<h2 id="limitaciones-del-mvp-local">9. Limitaciones del MVP local</h2>
+<ol type="1">
+<li><strong>Sin persistencia:</strong> Al recargar la página, los videos
+y publicaciones se pierden (viven solo en memoria). Se puede agregar
+<code>localStorage</code> o <code>IndexedDB</code> en una siguiente
+fase.</li>
+<li><strong>Sin API real de TikTok:</strong> La publicación está
+simulada (cambia el estado a “publicado”). Para conectar la API real se
+requiere registrar una app en TikTok for Developers e implementar OAuth
++ Content Posting API.</li>
+<li><strong>Zona horaria:</strong> Se usa la hora local del
+navegador.</li>
+</ol>
+<hr />
+<h2 id="siguientes-pasos-recomendados">10. Siguientes pasos
+recomendados</h2>
+<ol type="1">
+<li><strong>Agregar persistencia local</strong>
+(<code>localStorage</code>) para que los datos no se pierdan al
+recargar.</li>
+<li><strong>Mejorar el calendario:</strong> arrastrar y soltar
+publicaciones, vista mensual completa con eventos, indicadores visuales
+de días con publicaciones.</li>
+<li><strong>Conectar API real de TikTok</strong> cuando la app esté
+lista para producción.</li>
+<li><strong>Subir a GitHub</strong> para control de versiones.</li>
+</ol>
+<hr />
+<h2 id="conversión-a-pdf">11. Conversión a PDF</h2>
+<p>Este archivo está en formato Markdown. Para generar el PDF:</p>
+<p><strong>Opción A (desde cualquier navegador):</strong> 1. Abre este
+archivo en un editor que soporte Markdown (VS Code, Obsidian, Typora,
+etc.). 2. Usa la opción “Imprimir” o “Exportar a PDF”.</p>
+<p><strong>Opción B (desde terminal, si tienes Pandoc
+instalado):</strong></p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pandoc</span> PLAN_DE_TRABAJO.md <span class="at">-o</span> PLAN_DE_TRABAJO.pdf <span class="at">--pdf-engine</span><span class="op">=</span>xelatex</span></code></pre></div>
+<p><strong>Opción C (desde Chrome/Edge):</strong> 1. Abre el archivo
+<code>.md</code> en una extensión de Markdown para el navegador. 2.
+Presiona <code>Ctrl + P</code> (o <code>Cmd + P</code> en Mac). 3.
+Selecciona “Guardar como PDF”.</p>
+<hr />
+<p><em>Plan generado el 17 de diciembre de 2026 para el proyecto
+dashboard-publish-tiktok.</em></p>

@@ -1,0 +1,349 @@
+# Ciclo de Sprints — App de Programación para TikTok (Content Posting API)
+
+**Versión:** 2.0 · **Fecha:** 17 de diciembre de 2026  
+**Metodología:** Scrum adaptado (1 persona, desarrollador full-stack)  
+**Duración:** 5 sprints × 1 semana = 5 semanas (≈ 12.5 días efectivos de desarrollo)  
+**Stack:** React + Vite + Tailwind CSS · Backend FastAPI · TikTok Content Posting API v2  
+**Documento base:** `PLAN_TRABAJO_TIKTOK_API.md`
+
+---
+
+## 1. Resumen del ciclo
+
+| Sprint | Enfoque principal | Fases del Plan de Trabajo | Duración | Entregable clave |
+|--------|-------------------|---------------------------|----------|------------------|
+| **Sprint 1** | Autenticación TikTok + backend base | 0 · Base · 1 · OAuth TikTok | 1 semana | Usuario conectado con scope `video.publish`; endpoints de auth |
+| **Sprint 2** | Información del creador + videos | 2 · Creator Info · 4 · Videos | 1 semana | Panel de opciones de privacidad/interacción; biblioteca de videos MP4/H.264 |
+| **Sprint 3** | Calendario de publicación | 5 · Calendario | 1 semana | Calendario semanal/mensual/Hoy con selección de días y horas |
+| **Sprint 4** | Asignación y publicación en TikTok | 6 · Asignación · 7 · Publicación | 1 semana | `video/init`, subida de chunks, `status/fetch`, flujo end-to-end |
+| **Sprint 5** | Calidad, release y documentación | 8 · Calidad | 1 semana | Tests, QA, README, build, restricción privada pre-auditoría |
+
+---
+
+## 2. Detalle por Sprint
+
+### Sprint 1 — Autenticación TikTok y backend base
+
+**Goal:** Conectar al usuario con TikTok (Login Kit, scope `video.publish`) y tener el backend FastAPI listo.
+
+**Duración:** 1 semana · **Puntos:** 12 (US-01, US-02, US-03)
+
+#### Requerimientos / Historias de usuario
+
+| ID | Historia de usuario | Criterios de aceptación |
+|----|---------------------|-------------------------|
+| US-01 | Como usuario, quiero conectar mi cuenta de TikTok a la app. | Botón "Conectar con TikTok"; redirige a Login Kit; vuelve con access token y open ID. |
+| US-02 | Como desarrollador, quiero que el token de acceso nunca llegue al frontend. | Token solo en backend; `fetch('/api/auth/status')` devuelve estado sin exponer el token. |
+| US-03 | Como usuario, quiero ver si mi token es válido y tiene el scope `video.publish`. | Badge en Header: "Conectado a @usuario · video.publish OK" o rojo si falta. |
+
+#### Tareas técnicas
+
+| Tarea | Descripción | Horas estimadas |
+|-------|-------------|-----------------|
+| T-1.1 | Proyecto Vite + React + TS + Tailwind, proxy `/api`, `.env.example` | 1 |
+| T-1.2 | Estructura de carpetas (`src/`, `server/`) | 0.5 |
+| T-1.3 | `server/oauth.py`: URL de autorización, callback, intercambio code→token, refresh | 2 |
+| T-1.4 | Endpoints `GET /api/auth/url`, `GET /api/auth/callback`, `GET /api/auth/status` | 1.5 |
+| T-1.5 | `authStore.ts` (Zustand): access token, open_id, scopes, estado de conexión | 1 |
+| T-1.6 | `TikTokAuth.tsx`: botón conectar, estado de sesión, desconectar | 1.5 |
+| T-1.7 | `Header.tsx`: logo, menú, estado de autenticación TikTok | 1 |
+| T-1.8 | `App.tsx`: layout Header fijo + área de contenido SPA | 1 |
+| T-1.9 | Pruebas unitarias de auth store y endpoints | 1 |
+| **Total Sprint 1** | | **10.5 horas** |
+
+#### KPIs
+
+| KPI | Meta | Cómo se mide |
+|-----|------|--------------|
+| Autenticación exitosa | 100% de flujos OAuth completados | Prueba manual: conectar → callback → token válido |
+| Token no expuesto | 0 tokens en bundle frontend | `grep` en `dist/assets` |
+| Endpoint `/api/auth/status` | Responde válido/inválido + scopes | Prueba con curl |
+
+#### Pruebas unitarias
+
+| ID | Qué se prueba | Caso | Resultado esperado |
+|----|---------------|------|--------------------|
+| UT-1.1 | `authStore` setToken | Almacenar token y open_id | State contiene token, open_id, scopes |
+| UT-1.2 | `authStore` clearToken | Desconectar | State vacío, isAuthenticated = false |
+| UT-1.3 | Endpoint `/api/auth/url` | Generar URL de autorización | Contiene `client_key`, `scope=video.publish`, `redirect_uri` |
+
+**Definición de Hecho (DoD) Sprint 1:** Usuario puede conectarse a TikTok, token gestionado solo en backend, badge de estado funcional, cero errores de consola, pruebas pasando.
+
+---
+
+### Sprint 2 — Información del creador y biblioteca de videos
+
+**Goal:** Obtener opciones de privacidad/interacción de TikTok (Query Creator Info) y gestionar videos MP4/H.264.
+
+**Duración:** 1 semana · **Puntos:** 13 (US-04, US-05, US-06, US-07)
+
+#### Requerimientos / Historias de usuario
+
+| ID | Historia de usuario | Criterios de aceptación |
+|----|---------------------|-------------------------|
+| US-04 | Como usuario, quiero ver la información de mi cuenta de TikTok (nombre, avatar, opciones de privacidad). | Panel muestra creator_username, avatar, privacy_level_options, duet/comment/stitch disponibles, duración máxima. |
+| US-05 | Como usuario, quiero subir videos MP4 con codificación H.264 que cumplan requisitos de TikTok. | Input acepta video/*; valida MP4/H.264; rechaza archivos inválidos con mensaje claro. |
+| US-06 | Como usuario, quiero ver mis videos subidos con nombre, tamaño y miniatura. | Lista muestra nombre, tamaño, preview. Botón para eliminar. |
+| US-07 | Como usuario, quiero eliminar un video de la biblioteca. | Se revoca el recurso y desaparece de la lista y de slots asociados. |
+
+#### Tareas técnicas
+
+| Tarea | Descripción | Horas estimadas |
+|-------|-------------|-----------------|
+| T-2.1 | `server/tiktok_api.py`: `creator_info/query` (POST a TikTok) | 1.5 |
+| T-2.2 | Endpoint `GET /api/creator-info` | 0.5 |
+| T-2.3 | `CreatorInfoPanel.tsx`: mostrar opciones de privacidad, duet, comment, stitch, duración máxima | 1.5 |
+| T-2.4 | Endpoints `GET /api/videos`, `POST /api/videos`, `DELETE /api/videos/{id}` | 1.5 |
+| T-2.5 | Validación MP4/H.264 en backend (cabecera `ftyp`, códec) | 1 |
+| T-2.6 | `VideoUploader.tsx`: drag & drop, selector múltiple, validación previa | 2 |
+| T-2.7 | `VideoList.tsx`: nombre, tamaño, miniatura, botón quitar | 1.5 |
+| T-2.8 | Pruebas unitarias de creator info y videos | 1 |
+| **Total Sprint 2** | | **10.5 horas** |
+
+#### KPIs
+
+| KPI | Meta | Cómo se mide |
+|-----|------|--------------|
+| Creator Info correcto | 100% de campos mapeados | Comparar respuesta de TikTok con panel mostrado |
+| Videos válidos | Solo MP4/H.264 aceptados | Prueba: subir .mov, .avi, .txt → rechazados |
+| Miniaturas generadas | Cada video tiene preview | Inspección visual de la lista |
+
+#### Pruebas unitarias
+
+| ID | Qué se prueba | Caso | Resultado esperado |
+|----|---------------|------|--------------------|
+| UT-2.1 | `creator_info/query` | Mock de respuesta TikTok | Panel muestra privacy_level_options, duet_disabled, etc. |
+| UT-2.2 | Validación MP4 | Archivo .mp4 válido vs .txt | Solo .mp4 pasa la validación |
+| UT-2.3 | `addVideo` en store | Agregar video simulado | Aparece en `videos` con id, name, size, type, previewUrl |
+
+**Definición de Hecho (DoD) Sprint 2:** Panel de Creator Info con datos reales de TikTok; biblioteca de videos con validación MP4/H.264; pruebas pasando.
+
+---
+
+### Sprint 3 — Calendario de publicación
+
+**Goal:** Seleccionar días y horas en calendario semanal/mensual/Hoy.
+
+**Duración:** 1 semana · **Puntos:** 8 (US-08, US-09)
+
+#### Requerimientos / Historias de usuario
+
+| ID | Historia de usuario | Criterios de aceptación |
+|----|---------------------|-------------------------|
+| US-08 | Como usuario, quiero ver un calendario semanal con días en columnas y horas en filas (08:00 a 22:00). | Grilla 7×15; cada celda es un slot día-hora. |
+| US-09 | Como usuario, quiero seleccionar varias horas por día y una hora personalizada. | Chips predefinidos + hora personalizada libre. |
+
+#### Tareas técnicas
+
+| Tarea | Descripción | Horas estimadas |
+|-------|-------------|-----------------|
+| T-3.1 | Utilidades de fecha en `lib/dates.ts` (getWeekDays, formatHour, getHourKey, isSameDayDate) | 1.5 |
+| T-3.2 | `WeekView.tsx`: grilla días × horas, celdas clickeables | 2 |
+| T-3.3 | `MonthView.tsx`: grilla mensual, marcos cuadrados 44×44 px | 1.5 |
+| T-3.4 | `DayView.tsx`: vista Hoy como agenda del día | 1.5 |
+| T-3.5 | `TimeSlotPicker.tsx`: chips predefinidos + hora personalizada | 1 |
+| T-3.6 | Hook `useCalendarSelection.ts` | 1 |
+| T-3.7 | Pruebas unitarias de dateUtils | 1 |
+| **Total Sprint 3** | | **9.5 horas** |
+
+#### KPIs
+
+| KPI | Meta | Cómo se mide |
+|-----|------|--------------|
+| Celdas renderizadas | 7 días × 15 horas = 105 en semana | Conteo DOM |
+| Marcos cuadrados | Mes: 44×44 px; Semana: ancho columna | Medición en navegador |
+| Cambio de vista | < 500ms entre Semana/Mes/Hoy | React DevTools |
+
+#### Pruebas unitarias
+
+| ID | Qué se prueba | Caso | Resultado esperado |
+|----|---------------|------|--------------------|
+| UT-3.1 | `getWeekDays` | Fecha de inicio | 7 fechas (Lunes-Domingo) |
+| UT-3.2 | `getHourKey` | ISO string | Clave `YYYY-MM-DDTHH:00` |
+| UT-3.3 | `postsBySlot` | Slots repetidos | Objeto con claves de slot y arrays de ids |
+
+**Definición de Hecho (DoD) Sprint 3:** Calendario semana/mes/Hoy renderizados, celdas clickeables, pruebas de dateUtils pasando.
+
+---
+
+### Sprint 4 — Asignación y publicación en TikTok
+
+**Goal:** Asignar videos a slots y publicar directamente en TikTok vía Content Posting API.
+
+**Duración:** 1 semana · **Puntos:** 14 (US-10, US-11, US-12, US-13)
+
+#### Requerimientos / Historias de usuario
+
+| ID | Historia de usuario | Criterios de aceptación |
+|----|---------------------|-------------------------|
+| US-10 | Como usuario, quiero asignar video(s) y caption a cada horario. | Selector de video de biblioteca; caption obligatorio. |
+| US-11 | Como usuario, quiero elegir nivel de privacidad y opciones duet/comment/stitch. | Selector de privacidad (de privacy_level_options); checkboxes respetando disabled del creador. |
+| US-12 | Como usuario, quiero publicar el video en TikTok directamente. | `POST /api/schedule` llama `video/init`; recibe `publish_id`; si FILE_UPLOAD, sube chunks al `upload_url`. |
+| US-13 | Como usuario, quiero ver el estado de mi publicación en TikTok. | Polling `status/fetch` hasta `PUBLISH_COMPLETE`; estados mostrados: pending → uploading → processing → published (private). |
+
+#### Tareas técnicas
+
+| Tarea | Descripción | Horas estimadas |
+|-------|-------------|-----------------|
+| T-4.1 | `SlotAssignment.tsx`: video, caption, privacidad, duet/comment/stitch, cover timestamp | 2.5 |
+| T-4.2 | Endpoint `POST /api/schedule`: llama `video/init` de TikTok | 2 |
+| T-4.3 | Endpoint `PUT /api/upload/{publish_id}`: enviar chunks al `upload_url` | 1.5 |
+| T-4.4 | Endpoint `POST /api/schedule/status`: llama `status/fetch` de TikTok | 1 |
+| T-4.5 | `ScheduleReview.tsx`: tabla de programados, resumen, botón "Programar en TikTok" | 1.5 |
+| T-4.6 | `PublishProgress.tsx`: barra de progreso por publish_id | 1 |
+| T-4.7 | Manejo de errores: token vencido, límite de tasa, video grande, dominio no verificado | 1 |
+| T-4.8 | Pruebas unitarias de publicación y estado | 0.5 |
+| **Total Sprint 4** | | **11 horas** |
+
+#### KPIs
+
+| KPI | Meta | Cómo se mide |
+|-----|------|--------------|
+| Publicaciones creadas | Cada confirmación crea 1 post en TikTok | Contar publish_ids generados |
+| Estados correctos | 100% de posts pasan por pending→uploading→processing→published | Verificación en consola de TikTok (modo privado) |
+| Tokens no expuestos | 0 en bundle | `grep` en `dist/` |
+
+#### Pruebas unitarias
+
+| ID | Qué se prueba | Caso | Resultado esperado |
+|----|---------------|------|--------------------|
+| UT-4.1 | `video/init` | Mock de TikTok API | Devuelve publish_id y upload_url (si FILE_UPLOAD) |
+| UT-4.2 | Subida de chunks | PUT con Content-Range | TikTok acepta el video |
+| UT-4.3 | `status/fetch` | publish_id válido | Devuelve status (PUBLISH_COMPLETE cuando termina) |
+
+**Definición de Hecho (DoD) Sprint 4:** Tabla de asignación con privacidad/interacción; flujo end-to-end `video/init` → chunks → `status/fetch` → publicado; pruebas pasando.
+
+> **Nota:** Hasta que la app pase la auditoría de TikTok, todas las publicaciones son de **visualización privada** (solo visible para la cuenta propietaria). Esto debe comunicarse claramente al usuario.
+
+---
+
+### Sprint 5 — Calidad, release y documentación
+
+**Goal:** Dejar la app lista para uso interno con tests, QA y documentación.
+
+**Duración:** 1 semana · **Puntos:** 9 (US-14, US-15, US-16)
+
+#### Requerimientos / Historias de usuario
+
+| ID | Historia de usuario | Criterios de aceptación |
+|----|---------------------|-------------------------|
+| US-14 | Como equipo, queremos tests unitarios y de integración. | Cobertura ≥ 70%; suites en verde. |
+| US-15 | Como usuario, quiero la app responsive y accesible. | QA a 375 px, 768 px, 1440 px; navegación por teclado. |
+| US-16 | Como usuario, quiero saber que mis publicaciones son privadas hasta la auditoría. | Aviso claro en la app sobre restricción de visualización privada. |
+
+#### Tareas técnicas
+
+| Tarea | Descripción | Horas estimadas |
+|-------|-------------|-----------------|
+| T-5.1 | Vitest + RTL: tests de auth, creator info, schedule store | 2 |
+| T-5.2 | pytest + requests-mock: tests de backend TikTok API | 1.5 |
+| T-5.3 | QA responsive y accesibilidad | 1.5 |
+| T-5.4 | `README.md`: registro de app en TikTok, OAuth, endpoints | 1 |
+| T-5.5 | Checklist de release y guía de renovación de token | 1 |
+| T-5.6 | `npm run build` y `npm run preview` | 0.5 |
+| T-5.7 | Aviso de restricción privada pre-auditoría en UI | 0.5 |
+| **Total Sprint 5** | | **8 horas** |
+
+#### KPIs
+
+| KPI | Meta | Cómo se mide |
+|-----|------|--------------|
+| Cobertura de tests | ≥ 70% | Reporte de cobertura |
+| Bugs críticos | 0 | Tablero de defects |
+| Secretos en bundle | 0 | `grep` en `dist/assets` |
+| Build exitoso | `npm run build` sin errores | Carpeta `dist/` generada |
+
+#### Pruebas unitarias y de integración
+
+| ID | Tipo | Qué se prueba | Caso | Resultado esperado |
+|----|------|---------------|------|--------------------|
+| UT-5.1 | Unitaria | Validación de token TikTok | Token válido vs expirado | Estado correcto |
+| UT-5.2 | Unitaria | Mapeo privacy_level_options | Respuesta de TikTok | Selector muestra opciones correctas |
+| IT-5.1 | Integración | `POST /api/schedule` | Mock TikTok `video/init` | Devuelve publish_id |
+| IT-5.2 | Integración | `POST /api/schedule/status` | Mock `status/fetch` | Devuelve PUBLISH_COMPLETE |
+
+**Definición de Hecho (DoD) Sprint 5:** Tests pasando, QA aprobada, documentación actualizada, build exitoso, aviso de restricción privada visible.
+
+---
+
+## 3. Cronograma estimado (5 semanas)
+
+| Semana | Sprint | Entregable principal | Estado |
+|--------|--------|----------------------|--------|
+| Semana 1 | Sprint 1 | OAuth TikTok + backend base | 🔲 Pendiente |
+| Semana 2 | Sprint 2 | Creator Info + biblioteca de videos | 🔲 Pendiente |
+| Semana 3 | Sprint 3 | Calendario semana/mes/Hoy | 🔲 Pendiente |
+| Semana 4 | Sprint 4 | Asignación y publicación en TikTok | 🔲 Pendiente |
+| Semana 5 | Sprint 5 | Calidad, release y documentación | 🔲 Pendiente |
+
+---
+
+## 4. Definición de Hecho (DoD) global
+
+Una historia está completa cuando:
+1. Está codificada y funciona en desarrollo.
+2. Tiene al menos una prueba unitaria asociada pasando.
+3. No introduce errores en consola del navegador.
+4. Es aceptada por el Product Owner.
+
+Un Sprint está completo cuando:
+1. Todas sus historias cumplen su DoD.
+2. `npm run build` es exitoso.
+3. Se realiza prueba de flujo completo (end-to-end) manual.
+
+---
+
+## 5. Herramientas y comandos
+
+| Categoría | Herramienta | Uso |
+|-----------|-------------|-----|
+| Framework | React 18 + Vite | SPA y bundler |
+| Estilos | Tailwind CSS | CSS utilitario y responsive |
+| Íconos | Lucide React | Íconos limpios |
+| Fechas | date-fns | Manipulación de fechas/horas |
+| Estado global | Zustand | Token, videos, scheduled posts |
+| Pruebas | Vitest + React Testing Library | Componentes y store |
+| Backend | FastAPI | Endpoints `/api/*` |
+| TikTok API | requests | OAuth, creator_info, video/init, status/fetch |
+| Build | Vite | Build estático y preview |
+
+```bash
+# 1. Entrar a la carpeta del proyecto
+cd /Users/jorgeeduardocuellarvelasquez/_SistemasPracticas/_tec-data-marketing-digital/dashboard-publish-tiktok
+
+# 2. Instalar dependencias
+npm install
+
+# 3. Iniciar desarrollo
+npm run dev   # http://localhost:5174
+
+# 4. Build de producción
+npm run build
+npm run preview
+```
+
+Backend:
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn server.main:app --reload --port 8000
+.venv/bin/python -m pytest tests/ -q
+```
+
+---
+
+## 6. Consideraciones críticas de TikTok Content Posting API
+
+| Punto | Implicación para el desarrollo |
+|-------|-------------------------------|
+| **Visualización privada** | Hasta aprobar auditoría, todos los posts son privados (solo propietario). La app debe avisar claramente. |
+| **Scope `video.publish`** | Obligatorio; el usuario debe autorizarlo explícitamente. |
+| **Query Creator Info** | Requerido antes de cada post; define privacidad, duet, comment, stitch disponibles. |
+| **FILE_UPLOAD vs PULL_FROM_URL** | FILE_UPLOAD: subir chunks al `upload_url` (válido 1 hora). PULL_FROM_URL: dominio verificado. Usar FILE_UPLOAD por defecto. |
+| **Video ≤ 64 MB** | Puede enviarse en un solo chunk (chunk_size = video_size, total_chunk_count = 1). |
+| **Estado asíncrono** | `publish_id` se consulta con `status/fetch` hasta `PUBLISH_COMPLETE`. |
+| **Access token** | Nunca al frontend; solo backend. Refresh vía Login Kit. |
+| **Auditoría** | Requerida para levantar restricción privada; solicitar tras pruebas exitosas. |
+
+---
+
+*Documento basado en la documentación oficial de TikTok Content Posting API (developers.tiktok.com, actualizada 16 de diciembre de 2026).*
