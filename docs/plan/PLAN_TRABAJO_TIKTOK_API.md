@@ -136,12 +136,19 @@ src/
     SlotAssignment.tsx      # video + caption + privacidad + duet/comment/stitch
     ScheduleReview.tsx      # resumen + botón publicar + polling
     PublishProgress.tsx     # estado por publish_id
+    OccupiedSlotsView.tsx   # Slots ocupados: lista por día+hora con estados y acciones
   hooks/
     useCalendarSelection.ts
   lib/
     authStore.ts            # Zustand: estado de conexión con TikTok
     dateUtils.ts            # date-fns (Semana, Mes, Hoy, getHourKey)
     indexedDB.ts            # Persistencia local de videos y archivos pendientes
+  test/
+    audit/
+      testData.ts           # generadores de datos de prueba sintéticos
+      consistency.test.ts   # auditoría de consistencia store ↔ IndexedDB ↔ localStorage
+      stress.test.ts        # auditoría de stress: volumen alto y concurrencia
+      resilience.test.ts    # auditoría de resiliencia: fallos y recuperación
 server/
   main.py                   # FastAPI: endpoints /api/*
   tiktok_api.py             # lógica TikTok Content Posting API
@@ -208,7 +215,7 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 ## 8. Interfaz (SPA)
 
 ### Header
-- Logo "TT / TikTok Publisher" + menú de navegación (`Calendario`, `Hoy`, `Asignar`, `Revisar`, `Videos`, `Programadas`) con estilo en azul marino `#1E3A8A`.
+- Logo "TT / TikTok Publisher" + menú de navegación (`Calendario`, `Hoy`, `Asignar`, `Revisar`, `Videos`, `Programadas`, **Slots ocupados**) con estilo en azul marino `#1E3A8A`.
 - Estado de autenticación TikTok: "Conectado · <open_id>" o "Conectar a TikTok".
 - Badge de scope `video.publish`: OK o faltante.
 
@@ -217,13 +224,16 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 1. **Autenticación TikTok** — botón "Conectar a TikTok"; redirige a Login Kit; vuelve con access token.
 2. **Información del creador** — tras conectar, llama Query Creator Info y muestra: cuenta de destino, opciones de privacidad, duet/comment/stitch disponibles, duración máxima de video.
 3. **Columna izquierda (`SPRINT 2 · INSUMOS` + `QuickDock` + `CSV como insumo`)**:
-   - **1. Subir videos** (`UploadView.tsx`): zona de arrastre directo desde equipo y selector múltiple con botón carpeta, cola `Lista para subir`, sección `VIDEOS DISPONIBLES` con tarjetas [`VideoDraggable`](src/components/VideoDraggable.tsx) seleccionables y arrastrables.
+   - **1. Subir videos** (`UploadView.tsx`): zona de arrastre directo desde equipo y selector múltiple con botón carpeta, cola `Lista para subir`, sección `VIDEOS DISPONIBLES` con tarjetas [`VideoDraggable`](src/components/VideoDraggable.tsx) seleccionables y arrastrables (basado en eventos de mouse, robusto con elementos `<video>`).
+   - **Promoción de pendientes**: al hacer clic en un video de "Lista para subir", `promotePendingFile(id)` lo mueve a "Videos Disponibles" (IndexedDB + estado) y lo selecciona automáticamente, listo para arrastrar al calendario.
    - **Persistencia local**: videos y cola pendiente en `IndexedDB` (`src/lib/indexedDB.ts`, `DB_VERSION = 2`), junto con `selectedVideoId` y `scheduledPosts` en `localStorage` (`src/store.tsx`) para sobrevivir recargas de página.
-   - **Barra rápida (`QuickDock`)**: acceso directo por iconos a Calendario, Hoy, Asignar, Revisar, Videos y Programadas.
+   - **Barra rápida (`QuickDock`)**: acceso directo por iconos a Calendario, Hoy, Asignar, Revisar, Videos, Programadas y **Slots ocupados**.
    - **CSV como insumo** (`CsvImportCard.tsx`): importación de archivos `.csv` para recuperar fechas de publicación.
 4. **Columna derecha (`SPRINT 3 · CALENDARIO` — `2. Selección de fechas y horas`)**:
    - Indicador de estado de conexión con TikTok, botones de actualización y salto a hoy, y selector de 3 iconos (**Semana**, **Mes**, **Hoy**).
-   - Vista Mes en tarjetas redondeadas (`LUN`–`DOM`, `01`–`31`), resaltado del día actual, contador de publicaciones y **popover flotante de horas (`08:00`–`22:00`)** al pasar el cursor, hacer clic o arrastrar un video sobre un día.
+   - Vista Mes en tarjetas redondeadas **48×48 px** (`LUN`–`DOM`, `01`–`31`), resaltado del día actual, contador de publicaciones y **popover flotante de horas** al pasar el cursor, hacer clic o arrastrar un video sobre un día.
+   - **Popover de horas:** solo 4 franjas (08:00, 09:00, 10:00, 11:00) en columna vertical, sin textos de cabecera, marco que se ajusta al contenido (`min-w-fit`).
+   - **Drag & Drop basado en mouse:** robusto con elementos `<video>`; el `mouseup` global en `CalendarView` procesa el drop usando el último `dropTargetSlot`.
 5. **Asignación y revisión** — tabla `Día | Hora | Video | Caption | Privacidad | Duet | Comment | Stitch | Estado` con:
    - select de nivel de privacidad (de `privacy_level_options`),
    - checkboxes duet/comment/stitch (respetando `disabled` del creador),
@@ -231,7 +241,8 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
    - resumen y botón "Enviar a TikTok".
 6. **Progreso de publicación** — barra por publish_id: `pending → uploading → processing → published (private)`.
 7. **Lista de programados** — listado filtrable (Todas / Pendientes / Publicadas) con estado y acciones.
-8. **Advertencia de restricción privada** — banner visible cuando el usuario está autenticado, recordando que las publicaciones son privadas hasta aprobar la auditoría de TikTok.
+8. **Slots ocupados** — lista de todos los horarios del calendario que ya tienen publicaciones asignadas, agrupados por día y hora, con nombre del video, fecha/hora completa, estado y acciones (cambiar estado / eliminar) por publicación.
+9. **Advertencia de restricción privada** — banner visible cuando el usuario está autenticado, recordando que las publicaciones son privadas hasta aprobar la auditoría de TikTok.
 
 ---
 
@@ -265,6 +276,8 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 - [ ] Calendario distingue posts pendientes, publicados y fallidos.
 - [ ] Ningún access token se expone al frontend ni al bundle.
 - [ ] Manejo de errores: token vencido, límite de tasa, video demasiado grande, dominio no verificado.
+- [ ] Vista Slots ocupados lista todos los horarios ocupados con estados y acciones por publicación.
+- [ ] Suite de auditoría frontend (consistencia, stress, resiliencia) pasa en verde con datos de prueba sintéticos.
 
 ---
 
@@ -295,8 +308,9 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 10. Manejo de restricción de visualización privada (pre-auditoría) con banner visible en UI.
 11. `README.md` con arranque, registro de app en TikTok, OAuth, endpoints.
 12. Checklist de release (`docs/release/CHECKLIST_RELEASE.md`) y guía de renovación de token (`docs/release/GUIA_RENOVACION_TOKEN.md`).
-13. Pruebas unitarias (Vitest: 27 pruebas en 8 archivos; pytest: 35 pruebas) y de integración (requests-mock) pasando.
-14. Pruebas de resiliencia, consistencia y stress con 0 errores.
+13. Pruebas unitarias (Vitest: 41 pruebas en 11 archivos; pytest: 35 pruebas) y de integración (requests-mock) pasando.
+14. Suite de auditoría frontend (`src/test/audit/`): `consistency.test.ts` (store↔IndexedDB↔localStorage), `stress.test.ts` (volumen alto y concurrencia), `resilience.test.ts` (fallos y recuperación) — con datos de prueba sintéticos, 16 pruebas en verde, 0 errores.
+15. Vista Slots ocupados (`src/components/OccupiedSlotsView.tsx`) con listado por día+hora, estados y acciones por publicación, integrada en Header y QuickDock.
 
 ---
 
@@ -309,9 +323,10 @@ Backend (`requirements.txt`): `fastapi`, `uvicorn`, `requests`, `python-dotenv`,
 | E2E | Playwright | Conectar TikTok (mock), subir video, crear slot, publicar, consultar estado |
 | Manual | TikTok Developer Portal | Verificación real de publicación (modo privado hasta auditoría) |
 | Seguridad | Escaneo bundle | Ningún token en `dist/` ni archivos versionados |
-| Resiliencia | Scripts Python (localhost:8000) | Endpoints con params inválidos/faltantes, métodos incorrectos, rutas inexistentes, inyección SQL |
+| Resiliencia | Scripts Python (localhost:8000) | IndexedDB no disponible, error al abrir, buffer corrupto, store vacío, delete id inexistente |
 | Consistencia | Scripts Python (localhost:8000) | State single-use, sin secretos expuestos, seconds_remaining ≥ 0, logout sin token |
 | Stress | Scripts Python (localhost:8000) | Carga concurrente (20-30 hilos), sostenido 5s (~2,100 rps), 0 errores |
+| Auditoría frontend | Vitest (`src/test/audit/`) | `consistency.test.ts` (5 pruebas: store↔IndexedDB↔localStorage), `stress.test.ts` (5 pruebas: 500/200/1000 registros, mezcla ops, archivo 50 MB), `resilience.test.ts` (6 pruebas: fallos y recuperación) — 0 errores |
 
 
 ---

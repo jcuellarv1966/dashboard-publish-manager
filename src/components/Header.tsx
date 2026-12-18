@@ -9,6 +9,7 @@ export type AppTab =
   | 'hoy'
   | 'asignar'
   | 'revisar'
+  | 'slots'
 
 interface HeaderProps {
   activeTab: AppTab
@@ -25,6 +26,7 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
     { key: 'revisar', label: 'Revisar', icon: RefreshCw },
     { key: 'videos', label: 'Videos', icon: Upload },
     { key: 'programadas', label: 'Programadas', icon: Clock },
+    { key: 'slots', label: 'Slots ocupados', icon: Calendar },
   ]
 
   return (

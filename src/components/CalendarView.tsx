@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import {
   Calendar,
   CalendarRange,
@@ -31,8 +31,11 @@ export default function CalendarView() {
     schedulePost,
     removeScheduledPost,
     selectedVideoId,
+    setSelectedVideoId,
     draggedVideoId,
     setDraggedVideo,
+    dropTargetSlot,
+    setDropTarget,
   } = useScheduler()
   const { status, checkStatus, connect } = useAuthStore()
 
@@ -96,6 +99,24 @@ export default function CalendarView() {
   const jumpToToday = () => {
     setAnchorDate(new Date())
   }
+
+  // Procesar drop al soltar el mouse en cualquier parte de la ventana.
+  // Esto hace que el drag and drop sea robusto: no importa dónde esté el
+  // cursor exactamente al soltar, siempre que haya pasado sobre un slot
+  // válido (dropTargetSlot), se programa la publicación.
+  useEffect(() => {
+    const handleGlobalMouseUp = (e: MouseEvent) => {
+      if (!draggedVideoId || !dropTargetSlot) return
+      const { day, hour } = dropTargetSlot
+      const iso = `${format(day, 'yyyy-MM-dd')}T${String(hour).padStart(2, '0')}:00`
+      schedulePost(draggedVideoId, iso)
+      setDraggedVideo(null)
+      setDropTarget(null)
+    }
+
+    window.addEventListener('mouseup', handleGlobalMouseUp)
+    return () => window.removeEventListener('mouseup', handleGlobalMouseUp)
+  }, [draggedVideoId, dropTargetSlot, schedulePost, setDraggedVideo, setDropTarget])
 
   const openHoursForDay = (day: Date) => {
     if (closeTimeoutRef.current !== null) {
@@ -297,6 +318,7 @@ export default function CalendarView() {
           activeDayForHours={activeDayForHours}
           selectedVideoId={selectedVideoId}
           draggedVideoId={draggedVideoId}
+          setSelectedVideoId={setSelectedVideoId}
           onOpenDay={openHoursForDay}
           onCloseDay={scheduleCloseHours}
           onClearDayNow={() => {
@@ -337,6 +359,7 @@ function MonthView({
   activeDayForHours: Date | null
   selectedVideoId: string | null
   draggedVideoId: string | null
+  setSelectedVideoId: (id: string | null) => void
   onOpenDay: (day: Date) => void
   onCloseDay: () => void
   onClearDayNow: () => void
@@ -382,18 +405,14 @@ function MonthView({
               className="relative"
               onMouseEnter={() => onOpenDay(day)}
               onMouseLeave={onCloseDay}
-              onDragEnter={(e) => {
-                e.preventDefault()
-                onOpenDay(day)
-              }}
-              onDragOver={(e) => {
-                e.preventDefault()
-                onOpenDay(day)
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                  onCloseDay()
-                  setHoveredDropHour(null)
+              onMouseUp={(e) => {
+                if (draggedVideoId) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setSelectedVideoId(draggedVideoId)
+                  setDraggedVideo(null)
+                  setDropTarget(null)
+                  onOpenDay(day)
                 }
               }}
             >
@@ -406,22 +425,7 @@ function MonthView({
                     onOpenDay(day)
                   }
                 }}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = 'move'
-                }}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  const videoId =
-                    draggedVideoId ||
-                    e.dataTransfer.getData('videoId') ||
-                    e.dataTransfer.getData('text/plain')
-                  if (videoId) {
-                    onSelectHour(day, 10, videoId)
-                  }
-                }}
-                className={`w-full min-h-[68px] rounded-xl border flex flex-col items-center justify-center p-2 transition ${
+                className={`w-[48px] h-[48px] rounded-xl border flex flex-col items-center justify-center p-1 transition ${
                   !isCurrent
                     ? 'bg-slate-50/60 border-slate-100 text-slate-300 hover:border-slate-200'
                     : isToday
@@ -446,17 +450,9 @@ function MonthView({
                 <div
                   className={`absolute top-full pt-1.5 z-30 ${popoverAlignClass}`}
                 >
-                  <div className="w-60 bg-white rounded-2xl border border-slate-200 shadow-xl p-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[11px] font-bold text-slate-800 capitalize">
-                        {format(day, "d 'de' MMM", { locale: es })} · Horas
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        {activeVideoId ? 'Clic o suelta' : 'Elige video'}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {HOURS.map((h) => {
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-3 min-w-fit">
+                    <div className="flex flex-col gap-1.5">
+                      {HOURS.slice(0, 4).map((h) => {
                         const slotIso = `${dayKey}T${String(h).padStart(2, '0')}:00`
                         const slotCount = postsBySlot[slotIso]?.length || 0
                         const isDropHovered = draggedVideoId !== null && hoveredDropHour === h
@@ -466,24 +462,34 @@ function MonthView({
                             key={h}
                             type="button"
                             disabled={!activeVideoId}
+                            onMouseEnter={(e) => {
+                              if (draggedVideoId) {
+                                e.preventDefault()
+                                setDropTarget({ day, hour: h })
+                              }
+                            }}
+                            onMouseLeave={() => {
+                              if (
+                                dropTargetSlot &&
+                                format(dropTargetSlot.day, 'yyyy-MM-dd') === dayKey &&
+                                dropTargetSlot.hour === h
+                              ) {
+                                setDropTarget(null)
+                              }
+                            }}
+                            onMouseUp={(e) => {
+                              if (draggedVideoId) {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                onSelectHour(day, h, draggedVideoId)
+                                setDraggedVideo(null)
+                                setDropTarget(null)
+                              }
+                            }}
                             onClick={(e) => {
                               e.stopPropagation()
-                              onSelectHour(day, h, selectedVideoId)
-                            }}
-                            onDragOver={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setHoveredDropHour(h)
-                            }}
-                            onDragLeave={() => setHoveredDropHour(null)}
-                            onDrop={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setHoveredDropHour(null)
-                              const videoId =
-                                draggedVideoId ||
-                                e.dataTransfer.getData('videoId') ||
-                                e.dataTransfer.getData('text/plain')
+                              const iso = `${dayKey}T${String(h).padStart(2, '0')}:00`
+                              const videoId = draggedVideoId || selectedVideoId
                               if (videoId) {
                                 onSelectHour(day, h, videoId)
                               }

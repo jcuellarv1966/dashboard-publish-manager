@@ -9,8 +9,10 @@ interface CalendarDropZoneProps {
 }
 
 /**
- * Zona de soltar para celdas del calendario. Detecta cuando un video
- * arrastrado se suelta sobre la celda y crea la publicación programada.
+ * Zona de soltar para celdas del calendario.
+ * Solo gestiona el feedback visual: resalta el slot cuando el usuario
+ * arrastra un video sobre él. El procesamiento del drop se hace
+ * desde un listener global de mouseup en CalendarView.
  */
 export default function CalendarDropZone({
   day,
@@ -21,9 +23,7 @@ export default function CalendarDropZone({
   const {
     draggedVideoId,
     dropTargetSlot,
-    setDraggedVideo,
     setDropTarget,
-    schedulePost,
   } = useScheduler()
 
   const isDragging = draggedVideoId !== null
@@ -34,44 +34,27 @@ export default function CalendarDropZone({
     format(dropTargetSlot.day, 'yyyy-MM-dd') === dayStr &&
     dropTargetSlot.hour === hour
 
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleMouseEnter = (e: React.MouseEvent) => {
+    if (!draggedVideoId) return
     e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
     setDropTarget({ day, hour })
   }
 
-  const handleDragEnter = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    setDropTarget({ day, hour })
-  }
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+  const handleMouseLeave = (e: React.MouseEvent) => {
+    // Solo limpiar si estamos saliendo del slot actual objetivo
+    if (
+      dropTargetSlot &&
+      format(dropTargetSlot.day, 'yyyy-MM-dd') === dayStr &&
+      dropTargetSlot.hour === hour
+    ) {
       setDropTarget(null)
     }
   }
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    setDropTarget(null)
-    const videoId =
-      draggedVideoId ||
-      e.dataTransfer.getData('videoId') ||
-      e.dataTransfer.getData('text/plain')
-    if (videoId) {
-      const iso = `${dayStr}T${String(hour).padStart(2, '0')}:00`
-      schedulePost(videoId, iso)
-    }
-    setDraggedVideo(null)
-  }
-
   return (
     <div
-      onDragOver={handleDragOver}
-      onDragEnter={handleDragEnter}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       className={`relative ${className}`}
     >
       {isTarget && (

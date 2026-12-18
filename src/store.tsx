@@ -235,6 +235,49 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  /**
+   * Promueve un archivo pendiente a video disponible: lo mueve de
+   * pendingFiles a videos (estado + IndexedDB) y lo selecciona automáticamente.
+   * Esto permite arrastrarlo o programarlo desde el calendario.
+   */
+  const promotePendingFile = useCallback(
+    (id: string) => {
+      const pending = pendingFiles.find((p) => p.id === id)
+      if (!pending) return
+
+      const url = URL.createObjectURL(pending.file)
+      const video: Video = {
+        id: pending.id,
+        name: pending.file.name,
+        url,
+        size: pending.file.size,
+        type: pending.file.type,
+      }
+
+      setVideos((prev) => [...prev, video])
+
+      try {
+        saveVideo({
+          id: video.id,
+          name: video.name,
+          size: video.size,
+          type: video.type,
+          blob: pending.file,
+        })
+      } catch {
+        // Ignorar errores de IndexedDB
+      }
+
+      setPendingFiles((prev) => prev.filter((p) => p.id !== id))
+      deletePendingFile(id).catch(() => {
+        // Ignorar errores de IndexedDB
+      })
+
+      setSelectedVideoId(pending.id)
+    },
+    [pendingFiles, saveVideo, deletePendingFile, setSelectedVideoId]
+  )
+
   const uploadPendingFiles = useCallback(async () => {
     const current = pendingFilesRef.current
     if (current.length === 0) return
@@ -291,6 +334,7 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
         addVideo,
         addPendingFiles,
         removePendingFile,
+        promotePendingFile,
         uploadPendingFiles,
         removeVideo,
         schedulePost,

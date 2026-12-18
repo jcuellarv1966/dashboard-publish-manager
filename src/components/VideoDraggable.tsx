@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { Play, Trash2, Check } from 'lucide-react'
 import { useScheduler } from '../store'
 
@@ -9,11 +10,6 @@ interface VideoDraggableProps {
   className?: string
 }
 
-/**
- * Tarjeta de video arrastrable. Al iniciar el arrastre, guarda el id del video
- * en el contexto para que el calendario pueda recibir el drop.
- * También permite seleccionar y eliminar el video desde la tarjeta.
- */
 export default function VideoDraggable({
   video,
   selected,
@@ -22,20 +18,29 @@ export default function VideoDraggable({
   className = '',
 }: VideoDraggableProps) {
   const { draggedVideoId, setDraggedVideo } = useScheduler()
-  const isDragging = draggedVideoId === video.id
+  const [isDragging, setIsDragging] = useState(false)
 
-  const handleDragStart = (e: React.DragEvent) => {
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
     setDraggedVideo(video.id)
-    e.dataTransfer.setData('videoId', video.id)
-    e.dataTransfer.setData('text/plain', video.id)
-    e.dataTransfer.effectAllowed = 'move'
+    setIsDragging(true)
   }
 
-  const handleDragEnd = () => {
+  const handleGlobalMouseUp = (e: MouseEvent) => {
+    if (!isDragging) return
+    setIsDragging(false)
     setDraggedVideo(null)
   }
 
+  useEffect(() => {
+    if (!isDragging) return
+    window.addEventListener('mouseup', handleGlobalMouseUp)
+    return () => window.removeEventListener('mouseup', handleGlobalMouseUp)
+  }, [isDragging])
+
   const handleClick = (e: React.MouseEvent) => {
+    if (isDragging) return
     e.stopPropagation()
     onSelect(video.id)
   }
@@ -47,9 +52,8 @@ export default function VideoDraggable({
 
   return (
     <div
-      draggable={true}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
+      data-testid="video-draggable-card"
+      onMouseDown={handleMouseDown}
       onClick={handleClick}
       className={`relative group cursor-grab active:cursor-grabbing rounded-xl border p-2.5 transition ${
         isDragging ? 'opacity-40 ' : ''
@@ -62,7 +66,6 @@ export default function VideoDraggable({
       <div className="relative w-full aspect-video rounded-lg bg-slate-100 overflow-hidden">
         <video
           src={video.url}
-          draggable={false}
           className="w-full h-full object-cover pointer-events-none"
           muted
           playsInline

@@ -17,7 +17,7 @@
 | **Sprint 2** | Información del creador + videos | 2 · Creator Info · 4 · Videos | 1 semana | Panel de opciones de privacidad/interacción; biblioteca de videos MP4/H.264 |
 | **Sprint 3** | Calendario de publicación | 5 · Calendario | 1 semana | Calendario semanal/mensual/Hoy con selección de días y horas |
 | **Sprint 4** | Asignación y publicación en TikTok | 6 · Asignación · 7 · Publicación | 1 semana | `video/init`, subida de chunks, `status/fetch`, flujo end-to-end |
-| **Sprint 5** | Calidad, release y documentación | 8 · Calidad | 1 semana | Tests, QA, README, build, restricción privada pre-auditoría |
+| **Sprint 5** | Calidad, release y documentación | 8 · Calidad | 1 semana | Tests, QA, README, build, restricción privada pre-auditoría, suite de auditoría (stress/resiliencia/consistencia), vista Slots Ocupados |
 
 ---
 
@@ -155,7 +155,22 @@
 | **Total Sprint 3** | | **11 horas** |
 
 #### Mejora: Vista Mes rediseñada con despliegue de horas por día (hover, clic y drag & drop)
-La vista Mes renderiza todos los días del mes actual en tarjetas individuales (`LUN`–`DOM`, `01`–`31`) con navegación entre meses, salto rápido a hoy, estado de conexión con TikTok y contador de publicaciones por día. Al pasar el cursor, hacer clic o arrastrar un video sobre un día se despliega un popover flotante con las horas (`08:00`–`22:00`) para programar el video en una hora específica usando formato local (`yyyy-MM-dd'T'HH:00`).
+La vista Mes renderiza todos los días del mes actual en tarjetas individuales (`LUN`–`DOM`, `01`–`31`) con navegación entre meses, salto rápido a hoy, estado de conexión con TikTok y contador de publicaciones por día. Al pasar el cursor, hacer clic o arrastrar un video sobre un día se despliega un popover flotante con las horas para programar el video en una hora específica usando formato local (`yyyy-MM-dd'T'HH:00`).
+
+**Mejoras finales (post-Sprint 3 / Sprint 5):**
+- **Marcos cuadrados 48×48 px** para cada fecha del calendario mes.
+- **Popover de horas simplificado:** solo 4 franjas horarias (08:00, 09:00, 10:00, 11:00) en columna vertical, sin textos de cabecera ("fecha · Horas" / "Elige video"), y el marco se ajusta al contenido (`min-w-fit`).
+- **Drag & Drop basado en mouse** (no HTML5 nativo): `VideoDraggable` usa `onMouseDown` + listener global de `mouseup` para ser robusto con elementos `<video>`; `CalendarDropZone` solo gestiona feedback visual; el `mouseup` global en `CalendarView` procesa el drop usando el último `dropTargetSlot`.
+- **Promoción de pendientes:** `promotePendingFile(id)` en el store mueve un archivo de "Lista para subir" a "Videos Disponibles" (IndexedDB + estado) y lo selecciona automáticamente, para poder arrastrarlo al calendario.
+
+#### KPIs
+
+| KPI | Meta | Cómo se mide |
+|-----|------|--------------|
+| Celdas renderizadas | 7 días × 15 horas = 105 en semana | Conteo DOM |
+| Marcos cuadrados | Mes: 48×48 px; Semana: ancho columna | Medición en navegador |
+| Cambio de vista | < 500ms entre Semana/Mes/Hoy | React DevTools |
+| Drag & Drop robusto | 0 errores al arrastrar desde `<video>` | Pruebas de integración `CalendarView.test.tsx` |
 
 
 #### KPIs
@@ -256,7 +271,10 @@ La vista Mes renderiza todos los días del mes actual en tarjetas individuales (
 | T-5.5 | Checklist de release y guía de renovación de token | 1 |
 | T-5.6 | `npm run build` y `npm run preview` | 0.5 |
 | T-5.7 | Aviso de restricción privada pre-auditoría en UI | 0.5 |
-| **Total Sprint 5** | | **8 horas** |
+| T-5.8 | Suite de auditoría: pruebas de stress, resiliencia y consistencia con datos de prueba sintéticos (`src/test/audit/`: `consistency.test.ts`, `stress.test.ts`, `resilience.test.ts`, `testData.ts`) | 2 |
+| T-5.9 | `OccupiedSlotsView.tsx`: vista que lista slots ocupados (día + hora) agrupando publicaciones, con estados y acciones por publicación | 1 |
+| T-5.10 | Pestaña "Slots ocupados" en `Header.tsx` y `App.tsx` (QuickDock + vistas) | 0.5 |
+| **Total Sprint 5** | | **12 horas** |
 
 #### KPIs
 
@@ -275,8 +293,11 @@ La vista Mes renderiza todos los días del mes actual en tarjetas individuales (
 | UT-5.2 | Unitaria | Mapeo privacy_level_options | Respuesta de TikTok | Selector muestra opciones correctas |
 | IT-5.1 | Integración | `POST /api/schedule` | Mock TikTok `video/init` | Devuelve publish_id |
 | IT-5.2 | Integración | `POST /api/schedule/status` | Mock `status/fetch` | Devuelve PUBLISH_COMPLETE |
+| AT-5.1 | Auditoría | Consistencia store ↔ IndexedDB ↔ localStorage | 50 videos, eliminación, archivo 50 MB, writes concurrentes | `consistency.test.ts` — 5/5 pasando |
+| AT-5.2 | Auditoría | Stress: volumen alto y concurrencia | 500/200/1000 registros, mezcla ops, archivo 50 MB no bloqueante | `stress.test.ts` — 5/5 pasando |
+| AT-5.3 | Auditoría | Resiliencia: fallos y recuperación | IndexedDB no disponible, error al abrir, buffer corrupto, store vacío | `resilience.test.ts` — 6/6 pasando |
 
-**Definición de Hecho (DoD) Sprint 5:** Tests pasando, QA aprobada, documentación actualizada, build exitoso, aviso de restricción privada visible.
+**Definición de Hecho (DoD) Sprint 5:** Tests pasando, suite de auditoría (stress/resiliencia/consistencia) en verde, QA aprobada, documentación actualizada, build exitoso, aviso de restricción privada visible, vista Slots Ocupados integrada.
 
 ---
 
@@ -368,9 +389,9 @@ Backend:
 | Sprint 2 | Creator Info + biblioteca de videos + persistencia | ✅ Completado | 21 backend + 7 frontend | ✅ |
 | Sprint 3 | Calendario semana/mes/Hoy + popover de horas | ✅ Completado | 21 backend + 14 frontend | ✅ |
 | Sprint 4 | Asignación y publicación en TikTok | ✅ Completado | 28 backend + 14 frontend | ✅ |
-| Sprint 5 | Calidad, rediseño UI, release y documentación | ✅ Completado | 35 backend + 27 frontend | ✅ |
+| Sprint 5 | Calidad, rediseño UI, release, documentación y auditoría | ✅ Completado | 35 backend + 41 frontend | ✅ |
 
-**Total:** 5/5 sprints completados · 35 pruebas backend · 27 pruebas frontend (8 archivos Vitest) · 0 errores en resiliencia/consistencia/stress
+**Total:** 5/5 sprints completados · 35 pruebas backend · 41 pruebas frontend (11 archivos Vitest) · 0 errores en resiliencia/consistencia/stress
 
 ---
 

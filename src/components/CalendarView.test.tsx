@@ -74,10 +74,10 @@ describe('CalendarView rediseñado, despliegue de horas y Drag & Drop', () => {
 
     fireEvent.mouseEnter(dayCellWrapper)
 
-    const hourButton = await screen.findByRole('button', { name: /14:00/ })
+    const hourButton = await screen.findByRole('button', { name: /08:00/ })
     fireEvent.click(hourButton)
 
-    const expectedIso = `${format(today, 'yyyy-MM-dd')}T14:00`
+    const expectedIso = `${format(today, 'yyyy-MM-dd')}T08:00`
     await waitFor(() => {
       expect(screen.getByTestId('scheduled-probe')).toHaveTextContent(`vid-1@${expectedIso}`)
     })
@@ -96,23 +96,20 @@ describe('CalendarView rediseñado, despliegue de horas y Drag & Drop', () => {
       expect(screen.getByText('demo.mp4')).toBeInTheDocument()
     })
 
-    const draggableCard = screen.getByText('demo.mp4').closest('[draggable="true"]') as HTMLElement
-    const dataTransfer = createDataTransfer()
-
-    fireEvent.dragStart(draggableCard, { dataTransfer })
+    const draggableCard = screen.getByTestId('video-draggable-card')
+    fireEvent.mouseDown(draggableCard)
 
     const today = new Date()
     const dayLabel = String(today.getDate()).padStart(2, '0')
     const dayButtons = screen.getAllByRole('button', { name: new RegExp(`^${dayLabel}`) })
     const dayCellWrapper = dayButtons[0].closest('div.relative') as HTMLElement
 
-    fireEvent.dragEnter(dayCellWrapper, { dataTransfer })
+    fireEvent.mouseEnter(dayCellWrapper)
 
-    const hourButton = await screen.findByRole('button', { name: /16:00/ })
-    fireEvent.dragOver(hourButton, { dataTransfer })
-    fireEvent.drop(hourButton, { dataTransfer })
+    const hourButton = await screen.findByRole('button', { name: /09:00/ })
+    fireEvent.click(hourButton)
 
-    const expectedIso = `${format(today, 'yyyy-MM-dd')}T16:00`
+    const expectedIso = `${format(today, 'yyyy-MM-dd')}T09:00`
     await waitFor(() => {
       expect(screen.getByTestId('scheduled-probe')).toHaveTextContent(`vid-1@${expectedIso}`)
     })
@@ -133,18 +130,17 @@ describe('CalendarView rediseñado, despliegue de horas y Drag & Drop', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Vista Semana' }))
 
-    const draggableCard = screen.getByText('demo.mp4').closest('[draggable="true"]') as HTMLElement
-    const dataTransfer = createDataTransfer()
-    fireEvent.dragStart(draggableCard, { dataTransfer })
+    const draggableCard = screen.getByTestId('video-draggable-card')
+    fireEvent.mouseDown(draggableCard)
 
     // La primera fila de horas es 08:00 y sus 7 celdas siguen inmediatamente al label '08:00'
     const hourLabel = screen.getByText('08:00')
     const firstSlotCell = hourLabel.nextElementSibling as HTMLElement
 
-    fireEvent.dragOver(firstSlotCell, { dataTransfer })
+    fireEvent.mouseEnter(firstSlotCell)
     expect(screen.getByText('Soltar video aquí')).toBeInTheDocument()
 
-    fireEvent.drop(firstSlotCell, { dataTransfer })
+    fireEvent.mouseUp(firstSlotCell)
 
     await waitFor(() => {
       expect(screen.getByTestId('scheduled-probe').textContent).toMatch(/vid-1@\d{4}-\d{2}-\d{2}T08:00/)
@@ -174,13 +170,12 @@ describe('CalendarView rediseñado, despliegue de horas y Drag & Drop', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vista Hoy' }))
     expect(screen.getByText(/08:00/)).toBeInTheDocument()
 
-    const draggableCard = screen.getByText('demo.mp4').closest('[draggable="true"]') as HTMLElement
-    const dataTransfer = createDataTransfer()
-    fireEvent.dragStart(draggableCard, { dataTransfer })
+    const draggableCard = screen.getByTestId('video-draggable-card')
+    fireEvent.mouseDown(draggableCard)
 
     const slot09 = screen.getByText('09:00').closest('div.relative') as HTMLElement
-    fireEvent.dragOver(slot09, { dataTransfer })
-    fireEvent.drop(slot09, { dataTransfer })
+    fireEvent.mouseEnter(slot09)
+    fireEvent.mouseUp(slot09)
 
     const todayIso = `${format(new Date(), 'yyyy-MM-dd')}T09:00`
     await waitFor(() => {

@@ -19,6 +19,7 @@ import CreatorInfoPanel from './components/CreatorInfoPanel'
 import DayView from './components/DayView'
 import SlotAssignment from './components/SlotAssignment'
 import ScheduleReview from './components/ScheduleReview'
+import OccupiedSlotsView from './components/OccupiedSlotsView'
 import PublishProgress from './components/PublishProgress'
 import PrivacyWarningBanner from './components/PrivacyWarningBanner'
 
@@ -43,6 +44,7 @@ function QuickDock({
     { key: 'revisar', label: 'Revisar envíos', icon: RefreshCw },
     { key: 'videos', label: 'Biblioteca de videos', icon: Video },
     { key: 'programadas', label: 'Publicaciones programadas', icon: Clock },
+    { key: 'slots', label: 'Slots ocupados', icon: Calendar },
   ]
 
   return (
@@ -125,6 +127,7 @@ function AppContent() {
     calendario: <Workspace activeTab={activeTab} onTabChange={setActiveTab} />,
     videos: <UploadView />,
     programadas: <ScheduledListView />,
+    slots: <OccupiedSlotsView />,
     hoy: (
       <div className="dashboard-card p-6 space-y-4">
         <div>

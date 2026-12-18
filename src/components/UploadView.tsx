@@ -9,6 +9,7 @@ export default function UploadView({ compact = false }: { compact?: boolean }) {
     pendingFiles,
     addPendingFiles,
     removePendingFile,
+    promotePendingFile,
     uploadPendingFiles,
     removeVideo,
     selectedVideoId,
@@ -127,30 +128,27 @@ export default function UploadView({ compact = false }: { compact?: boolean }) {
             Lista para subir ({pendingFiles.length})
           </h2>
           <ul className="space-y-1.5">
-            {pendingFiles.map(({ id, file }) => (
-              <li
-                key={id}
-                className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200/70 rounded-xl"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Play className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
-                  <span className="text-xs font-medium text-slate-700 truncate">
-                    {file.name}
-                  </span>
-                  <span className="text-[11px] text-slate-400 shrink-0">
-                    {(file.size / 1024 / 1024).toFixed(2)} MB
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removePendingFile(id)}
-                  title="Quitar de la lista"
-                  className="text-slate-400 hover:text-red-600 shrink-0 transition"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
+            {pendingFiles.map(({ id, file }) => {
+              const url = URL.createObjectURL(file)
+              const selected = selectedVideoId === id
+              return (
+                <li key={id} className="space-y-1.5">
+                  <VideoDraggable
+                    video={{
+                      id,
+                      name: file.name,
+                      url,
+                      size: file.size,
+                      type: file.type,
+                    }}
+                    selected={selected}
+                    onSelect={promotePendingFile}
+                    onRemove={() => removePendingFile(id)}
+                    className="h-auto"
+                  />
+                </li>
+              )
+            })}
           </ul>
           <button
             type="button"
