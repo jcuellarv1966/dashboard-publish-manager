@@ -4,6 +4,7 @@ import Header from './components/Header'
 import CalendarView from './components/CalendarView'
 import UploadView from './components/UploadView'
 import ScheduledListView from './components/ScheduledListView'
+import CreatorInfoPanel from './components/CreatorInfoPanel'
 
 type Tab = 'calendario' | 'videos' | 'programadas'
 
@@ -36,6 +37,9 @@ function AppContent() {
     <div className="min-h-screen bg-gray-50">
       {/* Header fijo arriba: logo a la izquierda y menú de opciones */}
       <Header activeTab={activeTab} onTabChange={(tab) => setActiveTab(tab)} />
+
+      {/* Información del creador (visible solo cuando está autenticado) */}
+      <CreatorInfoPanel />
 
       {/* Contenido principal debajo del Header (SPA, sin recargar página) */}
       <main className="pt-20 pb-8 max-w-[1500px] mx-auto px-4">

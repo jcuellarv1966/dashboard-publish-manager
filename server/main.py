@@ -1,10 +1,10 @@
-"""API FastAPI del Sprint 1: endpoints de autenticación TikTok (T-1.4)."""
+"""API FastAPI del Sprint 1 y 2: autenticación TikTok y endpoints de videos."""
 from __future__ import annotations
 
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
@@ -13,13 +13,19 @@ from .exceptions import register_exception_handlers
 from .schemas import (
     AuthStatusResponse,
     AuthUrlResponse,
+    CreatorInfoResponse,
     HealthResponse,
     LogoutResponse,
+    VideoDeleteResponse,
+    VideoListResponse,
+    VideoUploadResponse,
 )
+from .tiktok_api import query_creator_info, TikTokAPIError
+from .video_api import delete_video, list_videos, upload_video
 
 load_dotenv()
 
-app = FastAPI(title="TikTok Publisher API", version="0.1.0")
+app = FastAPI(title="TikTok Publisher API", version="0.2.0")
 
 register_exception_handlers(app)
 
@@ -76,3 +82,35 @@ def auth_logout() -> dict[str, str]:
     """Cierra la sesión local (borra el token del backend)."""
     oauth.clear_token()
     return {"status": "ok"}
+
+
+# ---------- Sprint 2: Creator Info ----------
+
+@app.get("/api/creator-info", response_model=CreatorInfoResponse)
+def creator_info() -> dict[str, object]:
+    """Devuelve la información del creador de TikTok (opciones de privacidad,
+    duet, comment, stitch y duración máxima). Requiere token válido."""
+    try:
+        return query_creator_info()
+    except TikTokAPIError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ---------- Sprint 2: Videos ----------
+
+@app.get("/api/videos", response_model=VideoListResponse)
+def get_videos() -> VideoListResponse:
+    """Lista los videos subidos al backend."""
+    return list_videos()
+
+
+@app.post("/api/videos", response_model=VideoUploadResponse, status_code=status.HTTP_201_CREATED)
+async def post_video(file: UploadFile) -> VideoUploadResponse:
+    """Sube un video al backend. Valida formato MP4/H.264 y tamaño máximo."""
+    return await upload_video(file)
+
+
+@app.delete("/api/videos/{video_id}", response_model=VideoDeleteResponse)
+def delete_video_endpoint(video_id: str) -> VideoDeleteResponse:
+    """Elimina un video del backend por su ID."""
+    return delete_video(video_id)
