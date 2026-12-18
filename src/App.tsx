@@ -5,8 +5,9 @@ import CalendarView from './components/CalendarView'
 import UploadView from './components/UploadView'
 import ScheduledListView from './components/ScheduledListView'
 import CreatorInfoPanel from './components/CreatorInfoPanel'
+import DayView from './components/DayView'
 
-type Tab = 'calendario' | 'videos' | 'programadas'
+type Tab = 'calendario' | 'videos' | 'programadas' | 'hoy'
 
 function Workspace() {
   return (
@@ -26,11 +27,13 @@ function Workspace() {
 
 function AppContent() {
   const [activeTab, setActiveTab] = useState<Tab>('calendario')
+  const [today, setToday] = useState(new Date())
 
   const views: Record<Tab, React.ReactElement> = {
     calendario: <Workspace />,
     videos: <UploadView />,
     programadas: <ScheduledListView />,
+    hoy: <DayView day={today} onCellClick={() => {}} videos={[]} postsBySlot={{}} />,
   }
 
   return (
@@ -43,10 +46,16 @@ function AppContent() {
 
       {/* Contenido principal debajo del Header (SPA, sin recargar página) */}
       <main className="pt-20 pb-8 max-w-[1500px] mx-auto px-4">
-        <p className="mb-4 text-xs text-gray-500">
-          Selecciona un video a la izquierda y haz clic en una hora del
-          calendario a la derecha para programarlo.
-        </p>
+        {activeTab === 'hoy' ? (
+          <div className="mb-4 text-xs text-gray-500">
+            Agenda del día — selecciona una hora para programar una publicación
+          </div>
+        ) : (
+          <p className="mb-4 text-xs text-gray-500">
+            Selecciona un video a la izquierda y haz clic en una hora del
+            calendario a la derecha para programarlo.
+          </p>
+        )}
         {views[activeTab]}
       </main>
     </div>

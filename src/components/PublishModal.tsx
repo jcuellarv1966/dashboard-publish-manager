@@ -1,14 +1,7 @@
 import { useState } from 'react'
-import { X, Send, Calendar as CalendarIcon, Clock as ClockIcon } from 'lucide-react'
+import { X, Send, Calendar as CalendarIcon } from 'lucide-react'
 import { useScheduler } from '../store'
-import { formatHour } from '../lib/dateUtils'
-
-const TIME_SLOTS = [
-  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-  '12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
-  '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',
-  '20:00', '20:30', '21:00', '21:30', '22:00',
-]
+import TimeSlotPicker from './TimeSlotPicker'
 
 export default function PublishModal({
   open,
@@ -93,17 +86,11 @@ export default function PublishModal({
               <label className="block text-xs font-medium text-gray-600 mb-1">
                 Hora
               </label>
-              <select
+              <TimeSlotPicker
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-              >
-                {TIME_SLOTS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={(t) => setTime(t)}
+                className="w-full"
+              />
             </div>
           </div>
 
