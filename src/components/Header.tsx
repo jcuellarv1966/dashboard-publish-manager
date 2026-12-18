@@ -1,10 +1,18 @@
 import { useState } from 'react'
-import { LayoutDashboard, Upload, Clock, Calendar, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Upload, Clock, Calendar, FileText, RefreshCw, Menu, X } from 'lucide-react'
 import TikTokAuth from './TikTokAuth'
 
 interface HeaderProps {
-  activeTab: 'calendario' | 'videos' | 'programadas' | 'hoy'
-  onTabChange: (tab: 'calendario' | 'videos' | 'programadas' | 'hoy') => void
+  activeTab:
+    | 'calendario'
+    | 'videos'
+    | 'programadas'
+    | 'hoy'
+    | 'asignar'
+    | 'revisar'
+  onTabChange: (
+    tab: 'calendario' | 'videos' | 'programadas' | 'hoy' | 'asignar' | 'revisar'
+  ) => void
 }
 
 export default function Header({ activeTab, onTabChange }: HeaderProps) {
@@ -13,6 +21,8 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
   const tabs = [
     { key: 'calendario' as const, label: 'Calendario', icon: LayoutDashboard },
     { key: 'hoy' as const, label: 'Hoy', icon: Calendar },
+    { key: 'asignar' as const, label: 'Asignar', icon: FileText },
+    { key: 'revisar' as const, label: 'Revisar', icon: RefreshCw },
     { key: 'videos' as const, label: 'Videos', icon: Upload },
     { key: 'programadas' as const, label: 'Programadas', icon: Clock },
   ]

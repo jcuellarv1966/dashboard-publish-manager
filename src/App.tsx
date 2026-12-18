@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { SchedulerProvider } from './store'
 import Header from './components/Header'
 import CalendarView from './components/CalendarView'
@@ -6,8 +6,24 @@ import UploadView from './components/UploadView'
 import ScheduledListView from './components/ScheduledListView'
 import CreatorInfoPanel from './components/CreatorInfoPanel'
 import DayView from './components/DayView'
+import SlotAssignment from './components/SlotAssignment'
+import ScheduleReview from './components/ScheduleReview'
+import PublishProgress from './components/PublishProgress'
 
-type Tab = 'calendario' | 'videos' | 'programadas' | 'hoy'
+type Tab =
+  | 'calendario'
+  | 'videos'
+  | 'programadas'
+  | 'hoy'
+  | 'asignar'
+  | 'revisar'
+
+interface PublishResult {
+  postId: string
+  publishId: string
+  status: 'pending' | 'uploading' | 'processing' | 'published' | 'failed'
+  error?: string
+}
 
 function Workspace() {
   return (
@@ -28,12 +44,35 @@ function Workspace() {
 function AppContent() {
   const [activeTab, setActiveTab] = useState<Tab>('calendario')
   const [today, setToday] = useState(new Date())
+  const [publishResults, setPublishResults] = useState<PublishResult[]>([])
+  const [showReview, setShowReview] = useState(false)
+
+  const handlePublish = useCallback(
+    (posts: any[]) => {
+      // Simular envío a TikTok: crear resultados pendientes
+      const results: PublishResult[] = posts.map((p) => ({
+        postId: p.id,
+        publishId: `publish_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        status: 'pending',
+      }))
+      setPublishResults(results)
+      setActiveTab('revisar')
+      setShowReview(true)
+    },
+    []
+  )
 
   const views: Record<Tab, React.ReactElement> = {
     calendario: <Workspace />,
     videos: <UploadView />,
     programadas: <ScheduledListView />,
     hoy: <DayView day={today} onCellClick={() => {}} videos={[]} postsBySlot={{}} />,
+    asignar: (
+      <SlotAssignment onPublish={handlePublish} />
+    ),
+    revisar: (
+      <ScheduleReview initialResults={publishResults} />
+    ),
   }
 
   return (
@@ -50,6 +89,10 @@ function AppContent() {
           <div className="mb-4 text-xs text-gray-500">
             Agenda del día — selecciona una hora para programar una publicación
           </div>
+        ) : activeTab === 'revisar' ? (
+          <div className="mb-4 text-xs text-gray-500">
+            Revisa el estado de cada publicación enviada a TikTok.
+          </div>
         ) : (
           <p className="mb-4 text-xs text-gray-500">
             Selecciona un video a la izquierda y haz clic en una hora del
@@ -58,6 +101,19 @@ function AppContent() {
         )}
         {views[activeTab]}
       </main>
+
+      {/* Panel de progreso flotante cuando hay publicaciones en curso */}
+      {publishResults.length > 0 && (
+        <div className="fixed bottom-4 right-4 w-80 z-50">
+          {publishResults.map((result) => (
+            <PublishProgress
+              key={result.postId}
+              publishId={result.publishId}
+              initialStatus={result.status}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

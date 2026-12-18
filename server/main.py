@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, UploadFile, status
@@ -16,11 +17,16 @@ from .schemas import (
     CreatorInfoResponse,
     HealthResponse,
     LogoutResponse,
+    PublishStatusResponse,
+    ScheduleListResponse,
+    SchedulePostRequest,
+    SchedulePostResponse,
+    UploadChunkRequest,
     VideoDeleteResponse,
     VideoListResponse,
     VideoUploadResponse,
 )
-from .tiktok_api import query_creator_info, TikTokAPIError
+from .tiktok_api import query_creator_info, status_fetch, video_init, TikTokAPIError
 from .video_api import delete_video, list_videos, upload_video
 
 load_dotenv()
@@ -114,3 +120,163 @@ async def post_video(file: UploadFile) -> VideoUploadResponse:
 def delete_video_endpoint(video_id: str) -> VideoDeleteResponse:
     """Elimina un video del backend por su ID."""
     return delete_video(video_id)
+
+
+# ---------- Sprint 4: Programación y publicación ----------
+
+@app.post(
+    "/api/schedule",
+    response_model=SchedulePostResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def schedule_post(request: SchedulePostRequest) -> SchedulePostResponse:
+    """Inicializa una publicación en TikTok (video/init) y programa el post localmente.
+
+    Llama a TikTok video/init para obtener publish_id y (si FILE_UPLOAD) upload_url.
+    El post se guarda localmente con estado 'pending'.
+    """
+    try:
+        # Construir post_info para TikTok
+        post_info = {
+            "title": request.caption,
+            "privacy_level": request.privacy_level,
+            "disable_duet": request.disable_duet,
+            "disable_comment": request.disable_comment,
+            "disable_stitch": request.disable_stitch,
+            "video_cover_timestamp_ms": request.video_cover_timestamp_ms,
+        }
+
+        # Determinar source_info (FILE_UPLOAD por defecto)
+        source_info = {
+            "source": "FILE_UPLOAD",
+        }
+
+        result = video_init(post_info, source_info)
+
+        post: dict[str, Any] = {
+            "id": request.video_id,  # Usamos video_id como post_id local por simplicidad
+            "publish_id": result.get("publish_id", ""),
+            "upload_url": result.get("upload_url", ""),
+            "status": "pending",
+            "publish_at": request.publish_at,
+            "caption": request.caption,
+            "privacy_level": request.privacy_level,
+            "created_at": __import__("time").time(),
+        }
+
+        # Guardar en memoria (reusar _tokens como almacenamiento temporal de posts)
+        if not hasattr(oauth, "_scheduled_posts"):
+            oauth._scheduled_posts: dict[str, dict[str, Any]] = {}
+        oauth._scheduled_posts[post["id"]] = post
+
+        return SchedulePostResponse(
+            post_id=post["id"],
+            publish_id=post["publish_id"] or None,
+            upload_url=post["upload_url"] or None,
+            status="pending",
+            message="Post programado correctamente",
+        )
+    except TikTokAPIError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/schedule", response_model=ScheduleListResponse)
+def list_scheduled_posts() -> ScheduleListResponse:
+    """Lista todos los posts programados (local + estado de TikTok)."""
+    posts: dict[str, dict[str, Any]] = getattr(oauth, "_scheduled_posts", {})
+    post_list = []
+    for post_id, post in posts.items():
+        post_list.append({
+            "id": post_id,
+            "publish_id": post.get("publish_id", ""),
+            "status": post.get("status", "pending"),
+            "publish_at": post.get("publish_at", ""),
+            "caption": post.get("caption", ""),
+            "privacy_level": post.get("privacy_level", ""),
+        })
+    return ScheduleListResponse(posts=post_list)
+
+
+@app.post("/api/schedule/status", response_model=list[PublishStatusResponse])
+def fetch_schedule_status() -> list[PublishStatusResponse]:
+    """Consulta el estado de publicación en TikTok para todos los publish_ids pendientes."""
+    posts: dict[str, dict[str, Any]] = getattr(oauth, "_scheduled_posts", {})
+    publish_ids = [p.get("publish_id", "") for p in posts.values() if p.get("publish_id")]
+
+    if not publish_ids:
+        return []
+
+    try:
+        data = status_fetch(publish_ids)
+
+        # Normalizar respuesta
+        results: list[PublishStatusResponse] = []
+        if isinstance(data, dict):
+            # TikTok puede devolver {"publish_ids": {"publish_id": {"status": "..."}}}
+            for pid in publish_ids:
+                pid_data = data.get(pid, {}) if isinstance(data.get(pid), dict) else {}
+                status_val = pid_data.get("status", "unknown")
+                results.append(PublishStatusResponse(
+                    publish_id=pid,
+                    status=status_val,
+                ))
+                # Actualizar estado local
+                for post_id, post in posts.items():
+                    if post.get("publish_id") == pid:
+                        post["status"] = status_val
+        elif isinstance(data, list):
+            for item in data:
+                pid = item.get("publish_id", "")
+                status_val = item.get("status", "unknown")
+                results.append(PublishStatusResponse(
+                    publish_id=pid,
+                    status=status_val,
+                ))
+                for post_id, post in posts.items():
+                    if post.get("publish_id") == pid:
+                        post["status"] = status_val
+
+        return results
+    except TikTokAPIError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/api/upload/{publish_id}")
+def upload_chunk(publish_id: str, request: UploadChunkRequest) -> dict[str, str]:
+    """Sube un chunk de video al upload_url de TikTok (FILE_UPLOAD).
+
+    Recibe el chunk en base64 y lo envía al upload_url obtenido en video/init.
+    """
+    posts: dict[str, dict[str, Any]] = getattr(oauth, "_scheduled_posts", {})
+    upload_url = None
+
+    for post in posts.values():
+        if post.get("publish_id") == publish_id:
+            upload_url = post.get("upload_url")
+            break
+
+    if not upload_url:
+        raise HTTPException(status_code=404, detail="Publish ID no encontrado o sin upload_url")
+
+    import base64
+
+    try:
+        chunk_data = base64.b64decode(request.chunk_data)
+    except Exception:
+        raise HTTPException(status_code=400, detail="chunk_data no es base64 válido")
+
+    try:
+        from .tiktok_api import send_video_file
+        result = send_video_file(
+            upload_url=upload_url,
+            content=chunk_data,
+            chunk_size=len(chunk_data),
+            total_chunks=request.total_chunks,
+        )
+        # Marcar como uploading
+        for post in posts.values():
+            if post.get("publish_id") == publish_id:
+                post["status"] = "uploading"
+        return {"status": "uploaded", "publish_id": publish_id}
+    except TikTokAPIError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
