@@ -4,29 +4,25 @@ import {
   getAllVideos,
   deleteVideo,
   savePendingFile,
+  getAllPendingFiles,
   clearPendingFiles,
 } from '../../lib/indexedDB'
 import { makeVideo } from './testData'
 
 const ORIGINAL_IDB = globalThis.indexedDB
 
-function installFailingIDB() {
-  const request: any = {
-    result: null,
-    error: new DOMException('IndexedDB falló', 'UnknownError'),
-    onsuccess: null,
-    onerror: null,
-    onupgradeneeded: null,
+function makeDbRequest(db: any) {
+  const request: any = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null }
+  return {
+    request,
+    open: () => {
+      queueMicrotask(() => {
+        request.onupgradeneeded?.()
+        request.onsuccess?.()
+      })
+      return request
+    },
   }
-  queueMicrotask(() => {
-    request.onerror?.()
-  })
-  Object.defineProperty(globalThis, 'indexedDB', {
-    value: { open: () => request },
-    configurable: true,
-    writable: true,
-  })
-  return request
 }
 
 describe('Auditoría de resiliencia: fallos y recuperación', () => {
@@ -61,7 +57,20 @@ describe('Auditoría de resiliencia: fallos y recuperación', () => {
   })
 
   it('resiliencia: IndexedDB error al abrir rechaza la operación', async () => {
-    installFailingIDB()
+    const { request, open } = makeDbRequest(null)
+    request.error = new DOMException('IndexedDB falló', 'UnknownError')
+    Object.defineProperty(globalThis, 'indexedDB', {
+      value: {
+        open: () => {
+          queueMicrotask(() => {
+            request.onerror?.()
+          })
+          return request
+        },
+      },
+      configurable: true,
+      writable: true,
+    })
 
     await expect(
       saveVideo({
@@ -91,19 +100,14 @@ describe('Auditoría de resiliencia: fallos y recuperación', () => {
           }),
         }
         queueMicrotask(() => {
-          tx.active = false
           queueMicrotask(() => tx.oncomplete?.())
         })
         return tx
       },
     }
-    const request: any = { result: db, onsuccess: null, onupgradeneeded: null }
-    queueMicrotask(() => {
-      request.onupgradeneeded?.()
-      request.onsuccess?.()
-    })
+    const { request, open } = makeDbRequest(db)
     Object.defineProperty(globalThis, 'indexedDB', {
-      value: { open: () => request },
+      value: { open },
       configurable: true,
       writable: true,
     })
@@ -130,19 +134,14 @@ describe('Auditoría de resiliencia: fallos y recuperación', () => {
           }),
         }
         queueMicrotask(() => {
-          tx.active = false
           queueMicrotask(() => tx.oncomplete?.())
         })
         return tx
       },
     }
-    const request: any = { result: db, onsuccess: null, onupgradeneeded: null }
-    queueMicrotask(() => {
-      request.onupgradeneeded?.()
-      request.onsuccess?.()
-    })
+    const { request, open } = makeDbRequest(db)
     Object.defineProperty(globalThis, 'indexedDB', {
-      value: { open: () => request },
+      value: { open },
       configurable: true,
       writable: true,
     })
@@ -150,8 +149,17 @@ describe('Auditoría de resiliencia: fallos y recuperación', () => {
     await expect(clearPendingFiles()).resolves.toBeUndefined()
   })
 
-  it('resiliencia: lectura de registro con buffer corrupto devuelve objeto válido', async () => {
+  it('resiliencia: lectura con registros corruptos no falla y devuelve solo los válidos', async () => {
     const stores: Record<string, Map<string, any>> = { videos: new Map() }
+    // Registro válido
+    stores.videos.set('valido', {
+      id: 'valido',
+      name: 'valido.mp4',
+      size: 4,
+      type: 'video/mp4',
+      buffer: new Uint8Array([1, 2, 3, 4]).buffer,
+    })
+    // Registro corrupto: sin buffer ni blob válido (debe filtrarse)
     stores.videos.set('corrupto', {
       id: 'corrupto',
       name: 'corrupto.mp4',
@@ -179,26 +187,22 @@ describe('Auditoría de resiliencia: fallos y recuperación', () => {
           }),
         }
         queueMicrotask(() => {
-          tx.active = false
           queueMicrotask(() => tx.oncomplete?.())
         })
         return tx
       },
     }
-    const request: any = { result: db, onsuccess: null, onupgradeneeded: null }
-    queueMicrotask(() => {
-      request.onupgradeneeded?.()
-      request.onsuccess?.()
-    })
+    const { request, open } = makeDbRequest(db)
     Object.defineProperty(globalThis, 'indexedDB', {
-      value: { open: () => request },
+      value: { open },
       configurable: true,
       writable: true,
     })
 
     const loaded = await getAllVideos()
+    // Solo el registro válido debe sobrevivir al filtro del lector
     expect(loaded).toHaveLength(1)
-    expect(loaded[0].id).toBe('corrupto')
+    expect(loaded[0].id).toBe('valido')
     expect(loaded[0].blob).toBeInstanceOf(Blob)
   })
 
@@ -238,13 +242,9 @@ describe('Auditoría de resiliencia: fallos y recuperación', () => {
         return tx
       },
     }
-    const request: any = { result: db, onsuccess: null, onupgradeneeded: null }
-    queueMicrotask(() => {
-      request.onupgradeneeded?.()
-      request.onsuccess?.()
-    })
+    const { request, open } = makeDbRequest(db)
     Object.defineProperty(globalThis, 'indexedDB', {
-      value: { open: () => request },
+      value: { open },
       configurable: true,
       writable: true,
     })

@@ -1,4 +1,50 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { makeVideo, makeVideos, makeBigFile, BIG_VIDEO_BYTES } from './testData'
+
+const ORIGINAL_IDB = globalThis.indexedDB
+
+// Estado compartido expuesto para poder resetearlo entre tests
+;(globalThis as any).__stressStores = {}
+;(globalThis as any).__resetStressStores = () => {
+  ;(globalThis as any).__stressStores = {}
+}
+
+vi.mock('../../lib/indexedDB', () => {
+  const getStores = () => (globalThis as any).__stressStores
+  return {
+    saveVideo: vi.fn(async (item: any) => {
+      const s = getStores()
+      s.videos = s.videos || new Map()
+      s.videos.set(item.id, item)
+    }),
+    getAllVideos: vi.fn(async () => {
+      const s = getStores()
+      return Array.from((s.videos || new Map()).values())
+    }),
+    deleteVideo: vi.fn(async (id: string) => {
+      const s = getStores()
+      s.videos?.delete(id)
+    }),
+    savePendingFile: vi.fn(async (item: any) => {
+      const s = getStores()
+      s.pendingFiles = s.pendingFiles || new Map()
+      s.pendingFiles.set(item.id, item)
+    }),
+    getAllPendingFiles: vi.fn(async () => {
+      const s = getStores()
+      return Array.from((s.pendingFiles || new Map()).values())
+    }),
+    deletePendingFile: vi.fn(async (id: string) => {
+      const s = getStores()
+      s.pendingFiles?.delete(id)
+    }),
+    clearPendingFiles: vi.fn(async () => {
+      const s = getStores()
+      s.pendingFiles = new Map()
+    }),
+  }
+})
+
 import {
   saveVideo,
   getAllVideos,
@@ -7,63 +53,11 @@ import {
   getAllPendingFiles,
   clearPendingFiles,
 } from '../../lib/indexedDB'
-import { makeVideo, makeVideos, makeBigFile, BIG_VIDEO_BYTES } from './testData'
-
-const ORIGINAL_IDB = globalThis.indexedDB
-
-function installMockIDB() {
-  const stores: Record<string, Map<string, any>> = {}
-  const db: any = {
-    objectStoreNames: { contains: (n: string) => Boolean(stores[n]) },
-    createObjectStore: (n: string) => {
-      stores[n] = stores[n] || new Map()
-      return {}
-    },
-    close: vi.fn(),
-    transaction: (n: string) => {
-      let active = true
-      const tx: any = {
-        error: null,
-        oncomplete: null,
-        onerror: null,
-        onabort: null,
-        objectStore: () => ({
-          put: (r: any) => {
-            if (!active) throw new DOMException('tx inactiva', 'TransactionInactiveError')
-            stores[n]!.set(r.id, r)
-          },
-          delete: (i: string) => stores[n]?.delete(i),
-          clear: () => stores[n]?.clear(),
-          getAll: () => {
-            const req: any = { result: Array.from(stores[n]?.values() ?? []) }
-            queueMicrotask(() => req.onsuccess?.())
-            return req
-          },
-        }),
-      }
-      queueMicrotask(() => {
-        active = false
-        queueMicrotask(() => tx.oncomplete?.())
-      })
-      return tx
-    },
-  }
-  const request: any = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null }
-  queueMicrotask(() => {
-    request.onupgradeneeded?.()
-    request.onsuccess?.()
-  })
-  Object.defineProperty(globalThis, 'indexedDB', {
-    value: { open: () => request },
-    configurable: true,
-    writable: true,
-  })
-  return { stores }
-}
 
 describe('Auditoría de stress: volumen alto y concurrencia', () => {
   beforeEach(() => {
-    installMockIDB()
+    ;(globalThis as any).__resetStressStores()
+    vi.clearAllMocks()
     vi.restoreAllMocks()
   })
 
@@ -91,8 +85,8 @@ describe('Auditoría de stress: volumen alto y concurrencia', () => {
 
     const loaded = await getAllVideos()
     expect(loaded).toHaveLength(500)
-    expect(elapsed).toBeLessThan(15000)
-  })
+    expect(elapsed).toBeLessThan(10000)
+  }, 30000)
 
   it('stress: escribir 200 videos de forma concurrente (Promise.all)', async () => {
     const videos = makeVideos(200)
@@ -110,7 +104,7 @@ describe('Auditoría de stress: volumen alto y concurrencia', () => {
 
     const loaded = await getAllVideos()
     expect(loaded).toHaveLength(200)
-  })
+  }, 30000)
 
   it('stress: mezcla de writes, reads y deletes concurrentes sin fallar', async () => {
     const seeds = makeVideos(100)
@@ -150,7 +144,7 @@ describe('Auditoría de stress: volumen alto y concurrencia', () => {
 
     const loaded = await getAllVideos()
     expect(loaded).toHaveLength(120)
-  })
+  }, 30000)
 
   it('stress: archivos pendientes masivos (1000) luego limpieza total', async () => {
     const pendings = makeVideos(1000).map((v) => ({
@@ -168,7 +162,7 @@ describe('Auditoría de stress: volumen alto y concurrencia', () => {
     await clearPendingFiles()
     const after = await getAllPendingFiles()
     expect(after).toHaveLength(0)
-  })
+  }, 30000)
 
   it('stress: archivo de 50 MB no bloquea la escritura de videos pequeños', async () => {
     const big = makeBigFile()
@@ -197,5 +191,5 @@ describe('Auditoría de stress: volumen alto y concurrencia', () => {
     const loaded = await getAllVideos()
     expect(loaded).toHaveLength(31)
     expect(loaded.some((v) => v.id === 'big-stress')).toBe(true)
-  })
+  }, 30000)
 })

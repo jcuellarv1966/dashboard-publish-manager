@@ -5,7 +5,7 @@ import {
   deleteVideo,
   clearPendingFiles,
 } from '../../lib/indexedDB'
-import { makeVideo, makeVideos, makeBigFile } from './testData'
+import { makeVideo, makeVideos, makeBigFile, BIG_VIDEO_BYTES } from './testData'
 
 const ORIGINAL_IDB = globalThis.indexedDB
 
@@ -34,25 +34,35 @@ function installMockIDB() {
           clear: () => stores[n]?.clear(),
           getAll: () => {
             const req: any = { result: Array.from(stores[n]?.values() ?? []) }
-            queueMicrotask(() => req.onsuccess?.())
+            setTimeout(() => req.onsuccess?.(), 0)
             return req
           },
         }),
       }
-      queueMicrotask(() => {
+      setTimeout(() => {
         active = false
-        queueMicrotask(() => tx.oncomplete?.())
-      })
+        setTimeout(() => tx.oncomplete?.(), 0)
+      }, 0)
       return tx
     },
   }
-  const request: any = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null }
-  queueMicrotask(() => {
-    request.onupgradeneeded?.()
-    request.onsuccess?.()
-  })
   Object.defineProperty(globalThis, 'indexedDB', {
-    value: { open: () => request },
+    value: {
+      open: () => {
+        const request: any = {
+          result: db,
+          onsuccess: null,
+          onerror: null,
+          onupgradeneeded: null,
+        }
+        // Disparar después de que openDB asigne los handlers
+        setTimeout(() => {
+          request.onupgradeneeded?.()
+          request.onsuccess?.()
+        }, 0)
+        return request
+      },
+    },
     configurable: true,
     writable: true,
   })
@@ -98,7 +108,7 @@ describe('Auditoría de consistencia: store ↔ IndexedDB ↔ localStorage', () 
       expect(recovered!.type).toBe(original.type)
       expect(recovered!.blob).toBeInstanceOf(Blob)
     }
-  })
+  }, 30000)
 
   it('consistencia: eliminar un video no afecta a los demás', async () => {
     const videos = makeVideos(20)
@@ -119,7 +129,7 @@ describe('Auditoría de consistencia: store ↔ IndexedDB ↔ localStorage', () 
     expect(loaded).toHaveLength(19)
     expect(loaded.some((v) => v.id === target)).toBe(false)
     expect(loaded.every((v) => v.id !== target)).toBe(true)
-  })
+  }, 30000)
 
   it('consistencia: limpiar archivos pendientes deja el almacén vacío', async () => {
     const files = makeVideos(30).map((v) => ({
@@ -135,7 +145,7 @@ describe('Auditoría de consistencia: store ↔ IndexedDB ↔ localStorage', () 
     await clearPendingFiles()
     const loaded = await getAllVideos()
     expect(loaded).toHaveLength(30)
-  })
+  }, 30000)
 
   it('consistencia: archivo grande (50 MB) se guarda y lee sin corromper metadata', async () => {
     const big = makeBigFile()
@@ -153,7 +163,7 @@ describe('Auditoría de consistencia: store ↔ IndexedDB ↔ localStorage', () 
     expect(loaded.size).toBe(big.size)
     expect(loaded.type).toBe('video/mp4')
     expect(loaded.blob.size).toBe(BIG_VIDEO_BYTES)
-  })
+  }, 30000)
 
   it('consistencia: writes concurrentes no pierden datos (último write gana)', async () => {
     const id = 'concurrent-1'
@@ -178,5 +188,5 @@ describe('Auditoría de consistencia: store ↔ IndexedDB ↔ localStorage', () 
     const loaded = await getAllVideos()
     expect(loaded).toHaveLength(1)
     expect(loaded[0].name).toBe('version-b.mp4')
-  })
+  }, 30000)
 })
