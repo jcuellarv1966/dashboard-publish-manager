@@ -562,7 +562,10 @@ def generar_pdf(md_path, out_path):
 def main():
     archivos = sys.argv[1:]
     if not archivos:
-        archivos = ["PLAN_TRABAJO_TIKTOK_API.md", "SPRINTS_TIKTOK_API.md"]
+        archivos = [
+            "docs/plan/PLAN_TRABAJO_TIKTOK_API.md",
+            "docs/sprints/SPRINTS_TIKTOK_API.md",
+        ]
 
     for archivo in archivos:
         try:
