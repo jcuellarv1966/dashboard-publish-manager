@@ -9,6 +9,7 @@ import DayView from './components/DayView'
 import SlotAssignment from './components/SlotAssignment'
 import ScheduleReview from './components/ScheduleReview'
 import PublishProgress from './components/PublishProgress'
+import PrivacyWarningBanner from './components/PrivacyWarningBanner'
 
 type Tab =
   | 'calendario'
@@ -82,6 +83,9 @@ function AppContent() {
 
       {/* Información del creador (visible solo cuando está autenticado) */}
       <CreatorInfoPanel />
+
+      {/* Advertencia de restricción privada pre-auditoría */}
+      <PrivacyWarningBanner />
 
       {/* Contenido principal debajo del Header (SPA, sin recargar página) */}
       <main className="pt-20 pb-8 max-w-[1500px] mx-auto px-4">
