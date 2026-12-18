@@ -21,20 +21,18 @@ export default function VideoDraggable({
   onRemove,
   className = '',
 }: VideoDraggableProps) {
-  const { setDraggedVideo } = useScheduler()
+  const { draggedVideoId, setDraggedVideo } = useScheduler()
+  const isDragging = draggedVideoId === video.id
 
   const handleDragStart = (e: React.DragEvent) => {
     setDraggedVideo(video.id)
     e.dataTransfer.setData('videoId', video.id)
+    e.dataTransfer.setData('text/plain', video.id)
     e.dataTransfer.effectAllowed = 'move'
-    setTimeout(() => {
-      e.currentTarget.classList.add('opacity-40')
-    }, 0)
   }
 
-  const handleDragEnd = (e: React.DragEvent) => {
+  const handleDragEnd = () => {
     setDraggedVideo(null)
-    e.currentTarget.classList.remove('opacity-40')
   }
 
   const handleClick = (e: React.MouseEvent) => {
@@ -54,6 +52,8 @@ export default function VideoDraggable({
       onDragEnd={handleDragEnd}
       onClick={handleClick}
       className={`relative group cursor-grab active:cursor-grabbing rounded-xl border p-2.5 transition ${
+        isDragging ? 'opacity-40 ' : ''
+      }${
         selected
           ? 'border-[#1E3A8A] ring-2 ring-indigo-200 bg-[#EEF2FF]/50'
           : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/70'
@@ -62,7 +62,8 @@ export default function VideoDraggable({
       <div className="relative w-full aspect-video rounded-lg bg-slate-100 overflow-hidden">
         <video
           src={video.url}
-          className="w-full h-full object-cover"
+          draggable={false}
+          className="w-full h-full object-cover pointer-events-none"
           muted
           playsInline
           preload="metadata"

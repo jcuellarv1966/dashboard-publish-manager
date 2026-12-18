@@ -29,6 +29,7 @@ export default function CalendarView() {
     scheduledPosts,
     videos,
     schedulePost,
+    removeScheduledPost,
     selectedVideoId,
     draggedVideoId,
     setDraggedVideo,
@@ -251,10 +252,17 @@ export default function CalendarView() {
             ? 'Haz clic o arrastra un video a cualquier franja horaria de la semana'
             : 'Haz clic o arrastra un video a una hora específica del día'}
         </p>
-        {!selectedVideoId && !draggedVideoId && videos.length > 0 && (
-          <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 px-2.5 py-1 rounded-lg">
-            Selecciona o arrastra un video de la izquierda
+        {draggedVideoId ? (
+          <span className="text-[11px] font-semibold text-[#1E3A8A] bg-[#EEF2FF] border border-indigo-200 px-2.5 py-1 rounded-lg">
+            Suelta el video sobre un día o elige una hora
           </span>
+        ) : (
+          !selectedVideoId &&
+          videos.length > 0 && (
+            <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 px-2.5 py-1 rounded-lg">
+              Selecciona o arrastra un video de la izquierda
+            </span>
+          )
         )}
       </div>
 
@@ -266,6 +274,7 @@ export default function CalendarView() {
           videos={videos}
           selectedVideoId={selectedVideoId}
           schedulePost={schedulePost}
+          onRemovePost={removeScheduledPost}
           postVideoMap={postVideoMap}
         />
       ) : view === 'day' ? (
@@ -275,6 +284,7 @@ export default function CalendarView() {
           postsBySlot={postsBySlot}
           selectedVideoId={selectedVideoId}
           schedulePost={schedulePost}
+          onRemovePost={removeScheduledPost}
           postVideoMap={postVideoMap}
         />
       ) : (
@@ -396,6 +406,21 @@ function MonthView({
                     onOpenDay(day)
                   }
                 }}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const videoId =
+                    draggedVideoId ||
+                    e.dataTransfer.getData('videoId') ||
+                    e.dataTransfer.getData('text/plain')
+                  if (videoId) {
+                    onSelectHour(day, 10, videoId)
+                  }
+                }}
                 className={`w-full min-h-[68px] rounded-xl border flex flex-col items-center justify-center p-2 transition ${
                   !isCurrent
                     ? 'bg-slate-50/60 border-slate-100 text-slate-300 hover:border-slate-200'
@@ -455,7 +480,10 @@ function MonthView({
                               e.preventDefault()
                               e.stopPropagation()
                               setHoveredDropHour(null)
-                              const videoId = draggedVideoId || e.dataTransfer.getData('videoId')
+                              const videoId =
+                                draggedVideoId ||
+                                e.dataTransfer.getData('videoId') ||
+                                e.dataTransfer.getData('text/plain')
                               if (videoId) {
                                 onSelectHour(day, h, videoId)
                               }

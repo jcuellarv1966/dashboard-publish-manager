@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { X } from 'lucide-react'
 import CalendarDropZone from './CalendarDropZone'
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
@@ -10,6 +11,7 @@ interface DayViewProps {
   postsBySlot: Record<string, string[]>
   selectedVideoId: string | null
   schedulePost: (videoId: string, publishAt: string) => void
+  onRemovePost?: (id: string) => void
   postVideoMap?: Record<string, string>
 }
 
@@ -23,6 +25,7 @@ export default function DayView({
   postsBySlot,
   selectedVideoId,
   schedulePost,
+  onRemovePost,
   postVideoMap = {},
 }: DayViewProps) {
   const dayKey = format(day, 'yyyy-MM-dd')
@@ -80,9 +83,22 @@ export default function DayView({
                     return (
                       <div
                         key={pid}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2FF] border border-indigo-200/70 text-[11px] font-medium text-[#1E3A8A] truncate max-w-[220px]"
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF2FF] border border-indigo-200/70 text-[11px] font-medium text-[#1E3A8A] max-w-[240px]"
                       >
-                        🎬 {v?.name || pid.slice(0, 4)}
+                        <span className="truncate">🎬 {v?.name || pid.slice(0, 4)}</span>
+                        {onRemovePost && (
+                          <button
+                            type="button"
+                            aria-label="Quitar publicación"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onRemovePost(pid)
+                            }}
+                            className="text-indigo-500 hover:text-red-600 shrink-0"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     )
                   })}

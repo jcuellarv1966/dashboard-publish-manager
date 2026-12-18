@@ -42,6 +42,7 @@ export default function CalendarDropZone({
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
     setDropTarget({ day, hour })
   }
 
@@ -54,7 +55,10 @@ export default function CalendarDropZone({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setDropTarget(null)
-    const videoId = draggedVideoId || e.dataTransfer.getData('videoId')
+    const videoId =
+      draggedVideoId ||
+      e.dataTransfer.getData('videoId') ||
+      e.dataTransfer.getData('text/plain')
     if (videoId) {
       const iso = `${dayStr}T${String(hour).padStart(2, '0')}:00`
       schedulePost(videoId, iso)

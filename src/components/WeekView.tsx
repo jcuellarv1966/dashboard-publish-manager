@@ -1,4 +1,5 @@
 import { format } from 'date-fns'
+import { X } from 'lucide-react'
 import { formatDay } from '../lib/dateUtils'
 import CalendarDropZone from './CalendarDropZone'
 
@@ -10,6 +11,7 @@ interface WeekViewProps {
   videos: { id: string; name: string }[]
   selectedVideoId: string | null
   schedulePost: (videoId: string, publishAt: string) => void
+  onRemovePost?: (id: string) => void
   postVideoMap?: Record<string, string>
 }
 
@@ -24,6 +26,7 @@ export default function WeekView({
   videos,
   selectedVideoId,
   schedulePost,
+  onRemovePost,
   postVideoMap = {},
 }: WeekViewProps) {
   const handleCellClick = (day: Date, hour: number) => {
@@ -79,10 +82,23 @@ export default function WeekView({
                       return (
                         <div
                           key={pid}
-                          className="scheduled-chip chip-pending truncate"
+                          className="scheduled-chip chip-pending flex items-center justify-between gap-1"
                           title={v?.name}
                         >
-                          🎬 {v?.name || pid.slice(0, 4)}
+                          <span className="truncate">🎬 {v?.name || pid.slice(0, 4)}</span>
+                          {onRemovePost && (
+                            <button
+                              type="button"
+                              aria-label="Quitar publicación"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onRemovePost(pid)
+                              }}
+                              className="text-indigo-500 hover:text-red-600 shrink-0"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
                       )
                     })}
