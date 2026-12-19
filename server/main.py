@@ -65,6 +65,7 @@ def auth_url() -> dict[str, str]:
 
 
 @app.get("/api/auth/callback")
+@app.get("/api/auth/callback/")
 def auth_callback(code: str, state: str) -> RedirectResponse:
     """Callback OAuth: valida state, intercambia code por token y vuelve a la SPA."""
     if not oauth.validate_state(state):
