@@ -5,6 +5,11 @@ import os
 from typing import Any
 
 from dotenv import load_dotenv
+
+# Cargar .env antes de importar oauth: ese módulo lee TIKTOK_REQUEST_TIMEOUT y
+# OAUTH_STORAGE_TYPE al importarse, por lo que debían estar disponibles ya.
+load_dotenv()
+
 from fastapi import FastAPI, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
@@ -28,8 +33,6 @@ from .schemas import (
 )
 from .tiktok_api import query_creator_info, status_fetch, video_init, TikTokAPIError
 from .video_api import delete_video, list_videos, upload_video
-
-load_dotenv()
 
 app = FastAPI(title="TikTok Publisher API", version="0.2.0")
 
